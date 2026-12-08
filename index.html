@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nexora Suite — Gestión Exequial y Finanzas</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <!-- PANTALLA DE AUTENTICACIÓN -->
+    <section id="auth-screen" class="auth-wrapper">
+        <div class="auth-card">
+            <div class="auth-header">
+                <div class="brand-logo">NEXORA SUITE</div>
+                <p>Gestión exequial integral, salas de velación, proformas y control financiero</p>
+            </div>
+
+            <div id="auth-alert" class="alert alert-error hidden"></div>
+
+            <!-- Login -->
+            <form id="login-form" class="auth-form">
+                <h3>Iniciar Sesión</h3>
+                <div class="form-group">
+                    <label>Correo electrónico</label>
+                    <input type="email" id="login-email" required placeholder="usuario@empresa.com" />
+                </div>
+                <div class="form-group">
+                    <label>Contraseña</label>
+                    <input type="password" id="login-password" required placeholder="••••••••" />
+                </div>
+                <button type="submit" id="btn-login-submit" class="btn btn-primary btn-block">Iniciar Sesión</button>
+                <p class="auth-switch">
+                    <a href="#" id="toggle-recovery">¿Olvidó su contraseña? Recuperar acceso</a>
+                </p>
+                <p class="auth-switch">
+                    ¿No tiene empresa registrada? <a href="#" id="toggle-register">Registrar nueva empresa</a>
+                </p>
+            </form>
+
+            <!-- Recuperación de contraseña -->
+            <form id="recovery-form" class="auth-form hidden">
+                <h3>Recuperar Contraseña</h3>
+                <p class="muted-text">Ingrese el correo registrado para recibir un enlace seguro de restablecimiento.</p>
+                <div class="form-group">
+                    <label>Correo electrónico registrado *</label>
+                    <input type="email" id="rec-email" required placeholder="usuario@empresa.com" />
+                </div>
+                <button type="submit" id="btn-recovery-submit" class="btn btn-primary btn-block">Enviar enlace de recuperación</button>
+                <p class="auth-switch">
+                    <a href="#" id="toggle-login-from-recovery">Volver a Iniciar Sesión</a>
+                </p>
+            </form>
+
+            <!-- Registro de nueva empresa -->
+            <form id="register-form" class="auth-form hidden">
+                <h3>Registrar Empresa y Administrador</h3>
+                <div class="form-group">
+                    <label>Nombre comercial / Razón social *</label>
+                    <input type="text" id="reg-empresa" required placeholder="Ej. Funeraria Memorial del Sur S.A." />
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>RUC (13 dígitos) *</label>
+                        <input type="text" id="reg-ruc" maxlength="13" required placeholder="1790000000001" />
+                    </div>
+                    <div class="form-group">
+                        <label>Nombre del administrador *</label>
+                        <input type="text" id="reg-nombre" required placeholder="Nombre y Apellido" />
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Dirección matriz *</label>
+                    <input type="text" id="reg-direccion" required placeholder="Av. Principal y Calle Secundaria" />
+                </div>
+                <div class="form-group">
+                    <label>Correo electrónico *</label>
+                    <input type="email" id="reg-email" required placeholder="admin@empresa.com" />
+                </div>
+                <div class="form-group">
+                    <label>Contraseña *</label>
+                    <input type="password" id="reg-password" minlength="8" required placeholder="Mín. 8 caracteres, mayúscula, minúscula, número y símbolo" oninput="evaluarFortalezaClave(this.value)" />
+                    <div class="pwd-meter-wrap">
+                        <div id="pwd-meter-bar" class="pwd-meter-bar"></div>
+                    </div>
+                    <small id="pwd-meter-text" class="muted-text">Nivel de seguridad: Pendiente</small>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Crear Empresa y Cuenta</button>
+                <p class="auth-switch">
+                    ¿Ya tiene cuenta? <a href="#" id="toggle-login">Iniciar sesión</a>
+                </p>
+            </form>
+        </div>
+    </section>
+
+    <!-- APLICACIÓN PRINCIPAL -->
+    <div id="app-screen" class="app-layout hidden">
+        <!-- Barra lateral -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <div class="brand-top-row">
+                    <h2>NEXORA SUITE</h2>
+                    <span id="sidebar-rol-tag" class="role-tag">ADMIN</span>
+                </div>
+                <span id="sidebar-org-name" class="org-subtitle">Cargando empresa...</span>
+                <span id="sidebar-user-info" class="user-subtitle"></span>
+            </div>
+
+            <nav class="sidebar-nav">
+                <div class="nav-section-label">Comercial y Operación</div>
+                <button class="nav-btn active" data-tab="tab-servicios-salas">Servicios y Salas</button>
+                <button class="nav-btn" data-tab="tab-proformas">Proformas y Cotizaciones</button>
+                <button class="nav-btn" data-tab="tab-operacion">Operación Exequial</button>
+
+                <div class="nav-section-label">Gerencia y Finanzas</div>
+                <button class="nav-btn" data-tab="tab-direccion">Dirección y Análisis</button>
+                <button class="nav-btn" data-tab="tab-finanzas">Finanzas y Control</button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div id="session-countdown-sidebar" class="session-status-box">Sesión protegida • Inactividad: 30 min</div>
+                <button id="btn-logout" class="btn btn-outline btn-block">Cerrar Sesión</button>
+            </div>
+        </aside>
+
+        <!-- Área principal -->
+        <main class="main-content">
+            <header class="topbar">
+                <div>
+                    <h1 id="page-title">Servicios y Salas</h1>
+                    <p id="page-subtitle" class="muted-text">Inicio del flujo: apertura de servicios exequiales, asignación de salas y control de disponibilidad/desinfección</p>
+                </div>
+                <div class="topbar-actions">
+                    <span id="user-badge" class="badge badge-info">Ambiente: Pruebas</span>
+                    <button class="btn btn-sm btn-outline" onclick="refreshAllData()">Actualizar</button>
+                </div>
+            </header>
+
+            <div id="comercial-feedback" class="alert alert-info hidden"></div>
+
+            <!-- ============================================================ -->
+            <!-- 1. SERVICIOS Y SALAS -->
+            <!-- ============================================================ -->
+            <section id="tab-servicios-salas" class="tab-content">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-label">Servicios Activos</span>
+                        <strong id="stat-servicios" class="stat-value">0</strong>
+                        <small id="stat-velando-detalle" class="muted-text">0 en sala • 0 en preparación/trámites</small>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">Salas Disponibles</span>
+                        <strong id="stat-salas" class="stat-value">0</strong>
+                        <small id="stat-salas-detalle" class="muted-text">0 ocupadas • 0 en desinfección</small>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">Ingresos Facturados</span>
+                        <strong id="stat-ingresos" class="stat-value">$0.00</strong>
+                        <small id="stat-egresos-small" class="muted-text">Gastos: $0.00</small>
+                    </div>
+                    <div class="stat-card highlight">
+                        <span class="stat-label">Ganancia Bruta</span>
+                        <strong id="stat-ganancia" class="stat-value">$0.00</strong>
+                        <small id="stat-margen-resumen" class="muted-text">Margen bruto: 0.0%</small>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h3>Inicio de Servicio y Disponibilidad de Salas</h3>
+                            <p class="muted-text">Abra un expediente de servicio, registre o modifique salas y consulte disponibilidad o desinfección</p>
+                        </div>
+                        <div class="btn-group">
+                            <button class="btn btn-primary" onclick="prepararNuevoServicio()">+ Iniciar Servicio</button>
+                            <button class="btn btn-outline" onclick="prepararNuevaSala()">+ Nueva Sala</button>
+                            <button class="btn btn-secondary" onclick="switchTab('tab-proformas')">Ir a Proformas</button>
+                        </div>
+                    </div>
+
+                    <div id="panel-form-sala" class="subpanel hidden">
+                        <div class="subpanel-header">
+                            <h4 id="sala-form-title">Registrar Sala de Velación</h4>
+                            <button type="button" class="btn btn-sm btn-outline" onclick="cancelarEdicionSala()">Cancelar</button>
+                        </div>
+                        <form id="form-sala">
+                            <input type="hidden" id="sala-edit-id" />
+                            <div class="form-row-3">
+                                <div class="form-group">
+                                    <label>Nombre de Sala *</label>
+                                    <input type="text" id="sala-nombre" required placeholder="Ej. Sala Imperial A" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Capacidad (personas)</label>
+                                    <input type="number" id="sala-capacidad" value="40" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Sede / Dirección</label>
+                                    <input type="text" id="sala-direccion" placeholder="Sede Norte / Av. Principal" />
+                                </div>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Estado Operativo de Sala</label>
+                                    <select id="sala-estado">
+                                        <option value="DISPONIBLE">Disponible</option>
+                                        <option value="OCUPADA">Ocupada</option>
+                                        <option value="DESINFECCION">En desinfección</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Observaciones de Sala</label>
+                                    <input type="text" id="sala-notas" placeholder="Equipamiento, capilla o notas" />
+                                </div>
+                            </div>
+                            <button type="submit" id="btn-guardar-sala" class="btn btn-primary">Guardar Sala</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="card">
+                        <h3>Salas de Velación (Semáforo Operativo)</h3>
+                        <p class="muted-text">Control de disponibilidad, ocupación, ciclo de desinfección y modificación</p>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Sala</th>
+                                        <th>Capacidad</th>
+                                        <th>Estado</th>
+                                        <th>Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-salas"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3>Servicios en Curso y Alertas</h3>
+                        <p class="muted-text">Asignaciones vigentes y avisos de inventario/sistema</p>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Sala</th>
+                                        <th>Fallecido</th>
+                                        <th>Etapa</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-resumen-salas"></tbody>
+                            </table>
+                        </div>
+                        <div id="resumen-alertas-lista" class="status-list" style="margin-top:0.9rem;"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ============================================================ -->
+            <!-- 2. PROFORMAS Y COTIZACIONES -->
+            <!-- ============================================================ -->
+            <section id="tab-proformas" class="tab-content hidden">
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h3>Proformas, Paquetes y Cierre de Trato</h3>
+                            <p class="muted-text">Cree o modifique cotizaciones con desglose completo, envíelas por WhatsApp o correo y ciérrelas para facturar con el valor real</p>
+                        </div>
+                        <div class="btn-group">
+                            <button class="btn btn-primary" onclick="prepararNuevaProforma()">+ Nueva Proforma</button>
+                            <button class="btn btn-outline" onclick="irAEmitirFacturaEnClientes()">Emitir Factura Directa</button>
+                        </div>
+                    </div>
+
+                    <div id="panel-form-proforma" class="subpanel hidden">
+                        <div class="subpanel-header">
+                            <h4 id="prf-form-title">Nueva Cotización / Proforma</h4>
+                            <button type="button" class="btn btn-sm btn-outline" onclick="cancelarEdicionProforma()">Cancelar</button>
+                        </div>
+                        <form id="form-proforma">
+                            <input type="hidden" id="prf-edit-id" />
+
+                            <div class="form-row-3">
+                                <div class="form-group">
+                                    <label>Paquete Preconfigurado del Mercado</label>
+                                    <select id="prf-paquete-preset" onchange="aplicarPaqueteMercado(this.value)">
+                                        <option value="">-- Personalizado / Manual --</option>
+                                        <option value="ESENCIAL_INHUMACION">Paquete Esencial Inhumación</option>
+                                        <option value="EJECUTIVO_INTEGRAL">Paquete Ejecutivo Integral</option>
+                                        <option value="CREMACION_COMPLETA">Paquete Cremación Completa</option>
+                                        <option value="TRASLADO_NACIONAL">Paquete Traslado / Repatriación</option>
+                                        <option value="CONVENIO_COBERTURA">Paquete Convenio / Seguro</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Cliente Existente (Opcional)</label>
+                                    <select id="prf-cliente-existente" onchange="autocompletarSolicitanteDesdeCliente(this.value)">
+                                        <option value="">-- Autocompletar desde cliente existente --</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Código Proforma *</label>
+                                    <input type="text" id="prf-codigo" required placeholder="PRF-2026-001" />
+                                </div>
+                            </div>
+
+                            <div class="form-row-3">
+                                <div class="form-group">
+                                    <label>Solicitante / Contratante *</label>
+                                    <input type="text" id="prf-nombre" required placeholder="Nombres y apellidos" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Tipo Identificación</label>
+                                    <select id="prf-tipo-id">
+                                        <option value="CEDULA">Cédula</option>
+                                        <option value="RUC">RUC</option>
+                                        <option value="PASAPORTE">Pasaporte</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Cédula / RUC / Pasaporte</label>
+                                    <input type="text" id="prf-identificacion" placeholder="Ej. 1712345678" />
+                                </div>
+                            </div>
+
+                            <div class="form-row-3">
+                                <div class="form-group">
+                                    <label>Teléfono / WhatsApp *</label>
+                                    <input type="text" id="prf-telefono" required placeholder="0999999999" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Correo Electrónico</label>
+                                    <input type="email" id="prf-correo" placeholder="solicitante@correo.com" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Parentesco / Relación</label>
+                                    <input type="text" id="prf-parentesco" placeholder="Ej. Cónyuge / Hijo(a)" />
+                                </div>
+                            </div>
+
+                            <div class="form-row-3">
+                                <div class="form-group">
+                                    <label>Nombre del Fallecido (si aplica)</label>
+                                    <input type="text" id="prf-fallecido" placeholder="Por asignar" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Sector / Ubicación</label>
+                                    <input type="text" id="prf-ubicacion" placeholder="Quito / Sector" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Validez de la Oferta (días)</label>
+                                    <input type="number" id="prf-validez-dias" min="1" value="15" />
+                                </div>
+                            </div>
+
+                            <div class="form-row-3">
+                                <div class="form-group">
+                                    <label>Modalidad del Servicio</label>
+                                    <select id="prf-modalidad-plan" onchange="recalcularProformaMercado()">
+                                        <option value="INHUMACION">Inhumación</option>
+                                        <option value="CREMACION">Cremación</option>
+                                        <option value="TRASLADO">Traslado</option>
+                                        <option value="PREVISION">Previsión / Convenio</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Cofre / Ataúd o Urna</label>
+                                    <select id="prf-cat-ataud" onchange="recalcularProformaMercado()">
+                                        <option value="0" data-label="Sin cofre / urna">Sin cofre / urna ($0.00)</option>
+                                        <option value="220" data-label="Urna cineraria estándar">Urna cineraria estándar ($220.00)</option>
+                                        <option value="350" data-label="Cofre madera básica">Cofre madera básica ($350.00)</option>
+                                        <option value="680" data-label="Cofre madera intermedio">Cofre madera intermedio ($680.00)</option>
+                                        <option value="1250" data-label="Cofre ejecutivo / metálico">Cofre ejecutivo / metálico ($1250.00)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Sala de Velación</label>
+                                    <select id="prf-cat-sala" onchange="recalcularProformaMercado()">
+                                        <option value="0" data-label="Sin sala de velación">Sin sala ($0.00)</option>
+                                        <option value="250" data-label="Sala de velación estándar">Sala estándar ($250.00)</option>
+                                        <option value="450" data-label="Sala de velación ejecutiva">Sala ejecutiva ($450.00)</option>
+                                        <option value="750" data-label="Capilla / Sala VIP">Capilla / VIP ($750.00)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-row-3">
+                                <div class="form-group">
+                                    <label>Cafetería y Atenciones</label>
+                                    <select id="prf-cat-cafeteria" onchange="recalcularProformaMercado()">
+                                        <option value="0" data-label="Sin cafetería">Sin cafetería ($0.00)</option>
+                                        <option value="120" data-label="Cafetería básica">Cafetería básica ($120.00)</option>
+                                        <option value="260" data-label="Cafetería y bocaditos">Cafetería y bocaditos ($260.00)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Destino Final (Nicho / Cremación)</label>
+                                    <select id="prf-cat-nicho" onchange="recalcularProformaMercado()">
+                                        <option value="0" data-label="Destino por definir">Por definir ($0.00)</option>
+                                        <option value="550" data-label="Nicho / Sepultura estándar">Nicho / Sepultura ($550.00)</option>
+                                        <option value="950" data-label="Cremación completa">Cremación ($950.00)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Arreglos y Trámites</label>
+                                    <select id="prf-cat-arreglo" onchange="recalcularProformaMercado()">
+                                        <option value="0" data-label="Sin arreglos adicionales">Sin arreglos ($0.00)</option>
+                                        <option value="90" data-label="Arreglo floral y trámites">Arreglo y trámites ($90.00)</option>
+                                        <option value="210" data-label="Coronas, flores y traslado">Coronas y traslado ($210.00)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-row-3">
+                                <div class="form-group">
+                                    <label>Cantidad de Servicios</label>
+                                    <input type="number" id="prf-cantidad" min="1" value="1" onchange="recalcularProformaMercado()" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Subtotal Base ($)</label>
+                                    <input type="number" id="prf-valor-servicio" step="0.01" min="0" value="0.00" oninput="calcularResumenFinanciero('prf')" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Descuento (%)</label>
+                                    <input type="number" id="prf-descuento-pct" step="0.1" min="0" max="100" value="0" oninput="calcularResumenFinanciero('prf')" />
+                                </div>
+                            </div>
+
+                            <div class="form-row-3">
+                                <div class="form-group">
+                                    <label>Convenio / Seguro</label>
+                                    <input type="text" id="prf-nombre-seguro" value="Particular" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Cobertura / Convenio ($)</label>
+                                    <input type="number" id="prf-cobertura-seguro" step="0.01" min="0" value="0" oninput="calcularResumenFinanciero('prf')" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Estado de Seguimiento</label>
+                                    <select id="prf-estado">
+                                        <option value="COTIZACION_EMITIDA">Cotización Emitida</option>
+                                        <option value="EN_SEGUIMIENTO">En Seguimiento</option>
+                                        <option value="TRATO_CERRADO">Trato Cerrado</option>
+                                        <option value="NO_ACEPTA">No Acepta</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-row-3">
+                                <div class="form-group">
+                                    <label>Forma de Pago</label>
+                                    <select id="prf-forma-pago">
+                                        <option value="Efectivo">Efectivo</option>
+                                        <option value="Transferencia bancaria">Transferencia bancaria</option>
+                                        <option value="Tarjeta de crédito/débito">Tarjeta de crédito/débito</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Tarifa IVA Referencial (%)</label>
+                                    <select id="prf-iva-pct" onchange="calcularResumenFinanciero('prf')">
+                                        <option value="15" selected>15%</option>
+                                        <option value="0">0%</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Condiciones Comerciales</label>
+                                    <input type="text" id="prf-condiciones" value="Anticipo al confirmar el servicio; saldo según acuerdo o convenio." />
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Observaciones / Detalle Adicional</label>
+                                <input type="text" id="prf-notas" placeholder="Detalles acordados con el solicitante" />
+                            </div>
+
+                            <div class="calc-summary-box">
+                                <div><span>Subtotal Base:</span><strong id="prf-calc-servicio">$0.00</strong></div>
+                                <div><span>Descuento (<span id="prf-calc-pct-lbl">0.0%</span>):</span><strong id="prf-calc-desc-monto">-$0.00</strong></div>
+                                <div><span>Convenio / Cobertura:</span><strong id="prf-calc-seguro">-$0.00</strong></div>
+                                <div><span>IVA Estimado:</span><strong id="prf-calc-iva">$0.00</strong></div>
+                                <div class="calc-total"><span>Total Estimado Proforma:</span><strong id="prf-calc-neto">$0.00</strong></div>
+                            </div>
+
+                            <button type="submit" id="btn-guardar-proforma" class="btn btn-primary">Guardar Proforma</button>
+                        </form>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Código / Fecha</th>
+                                    <th>Solicitante</th>
+                                    <th>Plan, Categorías y Detalle</th>
+                                    <th>Total / Saldo Neto</th>
+                                    <th>Estado</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-proformas"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ============================================================ -->
+            <!-- 3. OPERACIÓN EXEQUIAL -->
+            <!-- ============================================================ -->
+            <section id="tab-operacion" class="tab-content hidden">
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h3>Expedientes y Ejecución del Servicio Exequial</h3>
+                            <p class="muted-text">Contrato, trámites y estética, sala de velación, destino final, limpieza/desinfección y obituario QR</p>
+                        </div>
+                        <button class="btn btn-primary" onclick="prepararNuevoServicio()">+ Nuevo Expediente</button>
+                    </div>
+
+                    <div id="panel-form-servicio" class="subpanel hidden">
+                        <div class="subpanel-header">
+                            <h4 id="srv-form-title">Apertura de Expediente Exequial</h4>
+                            <button type="button" class="btn btn-sm btn-outline" onclick="cancelarEdicionServicio()">Cancelar</button>
+                        </div>
+                        <form id="form-servicio">
+                            <input type="hidden" id="srv-edit-id" />
+                            <div class="form-row-3">
+                                <div class="form-group">
+                                    <label>Código Expediente *</label>
+                                    <input type="text" id="srv-codigo" required placeholder="EXP-2026-001" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Cliente Responsable *</label>
+                                    <select id="srv-cliente" required onchange="autocompletarServicioDesdeCliente(this.value)"></select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Nombres del Fallecido *</label>
+                                    <input type="text" id="srv-fallecido" required placeholder="Nombres y apellidos completos" />
+                                </div>
+                            </div>
+
+                            <div class="form-row-3">
+                                <div class="form-group">
+                                    <label>Fecha Fallecimiento *</label>
+                                    <input type="date" id="srv-fecha-fall" required />
+                                </div>
+                                <div class="form-group">
+                                    <label>Modalidad del Servicio</label>
+                                    <select id="srv-tipo">
+                                        <option value="INHUMACION">Inhumación</option>
+                                        <option value="CREMACION">Cremación</option>
+                                        <option value="TRASLADO">Traslado</option>
+                                        <option value="PREVISION">Previsión</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Etapa del Servicio</label>
+                                    <select id="srv-estado">
+                                        <option value="CONTRATO_Y_COBRO">1. Contrato y Cobro</option>
+                                        <option value="TRAMITES_Y_ESTETICA">2. Trámites y Laboratorio/Estética</option>
+                                        <option value="EN_VELACION">3. Sala y Velación</option>
+                                        <option value="SEPULTURA_Y_RECOJO">4. Inhumación / Cremación y Entrega</option>
+                                        <option value="FINALIZADO">5. Limpieza y Desinfección (Finalizado)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-row-3">
+                                <div class="form-group">
+                                    <label>Sala de Velación</label>
+                                    <select id="srv-sala"></select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Cofre / Ataúd o Urna</label>
+                                    <select id="srv-ataud"></select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Camposanto / Crematorio / Destino</label>
+                                    <input type="text" id="srv-camposanto" placeholder="Nombre del camposanto o destino" />
+                                </div>
+                            </div>
+
+                            <div class="form-row-3">
+                                <div class="form-group">
+                                    <label>Valor Servicio Base ($)</label>
+                                    <input type="number" id="srv-valor-servicio" step="0.01" min="0" value="0.00" oninput="calcularResumenFinanciero('srv')" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Descuento (%)</label>
+                                    <input type="number" id="srv-descuento-pct" step="0.1" min="0" max="100" value="0" oninput="calcularResumenFinanciero('srv')" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Convenio / Cobertura ($)</label>
+                                    <input type="number" id="srv-cobertura-seguro" step="0.01" min="0" value="0" oninput="calcularResumenFinanciero('srv')" />
+                                </div>
+                            </div>
+
+                            <div class="form-row-3">
+                                <div class="form-group">
+                                    <label>Convenio / Seguro</label>
+                                    <input type="text" id="srv-nombre-seguro" value="Particular" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Casa de Salud / Procedencia</label>
+                                    <input type="text" id="srv-casa-salud" placeholder="Hospital / Clínica / Domicilio" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Gestor / Responsable</label>
+                                    <input type="text" id="srv-gestor" placeholder="Nombre del gestor" />
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Trámites y Servicios Incluidos</label>
+                                    <input type="text" id="srv-tramites-resumen" placeholder="Registro civil, certificados, traslado, sala" />
+                                </div>
+                                <div class="form-group">
+                                    <label>Epitafio para Obituario QR</label>
+                                    <input type="text" id="srv-epitafio" placeholder="Mensaje conmemorativo familiar" />
+                                </div>
+                            </div>
+
+                            <div class="calc-summary-box">
+                                <div><span>Valor Base:</span><strong id="srv-calc-servicio">$0.00</strong></div>
+                                <div><span>Descuento (<span id="srv-calc-pct-lbl">0.0%</span>):</span><strong id="srv-calc-desc-monto">-$0.00</strong></div>
+                                <div><span>Convenio / Cobertura:</span><strong id="srv-calc-seguro">-$0.00</strong></div>
+                                <div class="calc-total"><span>Saldo Neto Expediente:</span><strong id="srv-calc-neto">$0.00</strong></div>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Lista de Verificación Documental (5 Controles)</label>
+                                <div class="checkbox-grid">
+                                    <label class="checkbox-item"><input type="checkbox" id="doc-ced-fall" /> Cédula del fallecido</label>
+                                    <label class="checkbox-item"><input type="checkbox" id="doc-cert-def" /> Certificado de defunción</label>
+                                    <label class="checkbox-item"><input type="checkbox" id="doc-aut-inh" /> Autorización inhumación/cremación</label>
+                                    <label class="checkbox-item"><input type="checkbox" id="doc-ced-fam" /> Cédula familiar responsable</label>
+                                    <label class="checkbox-item"><input type="checkbox" id="doc-ord-tras" /> Orden de traslado</label>
+                                </div>
+                            </div>
+
+                            <button type="submit" id="btn-guardar-servicio" class="btn btn-primary">Guardar Expediente y Generar Obituario QR</button>
+                        </form>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Expediente / Etapa</th>
+                                    <th>Fallecido / Sala / Destino</th>
+                                    <th>Convenio y Montos</th>
+                                    <th>Documentación y Trámites</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-servicios"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ============================================================ -->
+            <!-- 4. DIRECCIÓN Y ANÁLISIS -->
+            <!-- ============================================================ -->
+            <section id="tab-direccion" class="tab-content hidden">
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h3>Indicadores Gerenciales y Análisis Financiero</h3>
+                            <p class="muted-text">La ganancia bruta se calcula exclusivamente como Ingresos Facturados menos Gastos Operativos del período</p>
+                        </div>
+                        <div class="filter-bar">
+                            <div class="form-group">
+                                <label>Período</label>
+                                <select id="ger-modo-periodo" onchange="cambiarModoGerencial()">
+                                    <option value="MES">Por Mes</option>
+                                    <option value="ANIO">Por Año</option>
+                                    <option value="TODO">Histórico Total</option>
+                                </select>
+                            </div>
+                            <div id="ger-wrap-anio" class="form-group">
+                                <label>Año</label>
+                                <select id="ger-anio" onchange="actualizarVistaGerencial()"></select>
+                            </div>
+                            <div id="ger-wrap-mes" class="form-group">
+                                <label>Mes</label>
+                                <select id="ger-mes" onchange="actualizarVistaGerencial()">
+                                    <option value="0">Enero</option>
+                                    <option value="1">Febrero</option>
+                                    <option value="2">Marzo</option>
+                                    <option value="3">Abril</option>
+                                    <option value="4">Mayo</option>
+                                    <option value="5">Junio</option>
+                                    <option value="6">Julio</option>
+                                    <option value="7">Agosto</option>
+                                    <option value="8">Septiembre</option>
+                                    <option value="9">Octubre</option>
+                                    <option value="10">Noviembre</option>
+                                    <option value="11">Diciembre</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <span class="stat-label">Ingresos Facturados</span>
+                            <strong id="ger-kpi-ingresos" class="stat-value">$0.00</strong>
+                            <small id="ger-kpi-ingresos-sub" class="muted-text">0 facturas en el período</small>
+                        </div>
+                        <div class="stat-card">
+                            <span class="stat-label">Gastos Operativos</span>
+                            <strong id="ger-kpi-gastos" class="stat-value">$0.00</strong>
+                            <small id="ger-kpi-gastos-sub" class="muted-text">0 gastos registrados</small>
+                        </div>
+                        <div class="stat-card highlight">
+                            <span class="stat-label">Ganancia Bruta (Ingresos - Gastos)</span>
+                            <strong id="ger-kpi-ganancia" class="stat-value">$0.00</strong>
+                            <small id="ger-kpi-margen" class="muted-text">Margen bruto: 0.0%</small>
+                        </div>
+                        <div class="stat-card">
+                            <span class="stat-label">Servicios Registrados</span>
+                            <strong id="ger-kpi-servicios" class="stat-value">0</strong>
+                            <small id="ger-kpi-ticket" class="muted-text">Promedio factura: $0.00</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid-2">
+                    <div class="card">
+                        <h3 id="chart-evolucion-titulo">Evolución Diaria</h3>
+                        <p id="chart-evolucion-sub" class="muted-text">Comparativo de ingresos, gastos y ganancia bruta</p>
+                        <div class="chart-box">
+                            <canvas id="chart-gerencial-evolucion"></canvas>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <h3>Distribución de Gastos por Categoría</h3>
+                        <p class="muted-text">Participación de cada categoría de gasto en el período</p>
+                        <div class="chart-box">
+                            <canvas id="chart-gerencial-gastos"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>Detalle Consolidado del Período</h3>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Período / Corte</th>
+                                    <th>Ingresos</th>
+                                    <th>Gastos</th>
+                                    <th>Ganancia Bruta</th>
+                                    <th>Margen</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-gerencial-consolidado"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ============================================================ -->
+            <!-- 5. FINANZAS Y CONTROL -->
+            <!-- ============================================================ -->
+            <section id="tab-finanzas" class="tab-content hidden">
+                <div class="subnav-bar">
+                    <button class="subnav-btn active" data-sub="fin-clientes" onclick="switchSubView('tab-finanzas', 'fin-clientes', this)">Clientes y Facturación</button>
+                    <button class="subnav-btn" data-sub="fin-ingresos" onclick="switchSubView('tab-finanzas', 'fin-ingresos', this)">Ingresos Facturados</button>
+                    <button class="subnav-btn" data-sub="fin-gastos" onclick="switchSubView('tab-finanzas', 'fin-gastos', this)">Gastos Operativos</button>
+                    <button class="subnav-btn" data-sub="fin-ganancias" onclick="switchSubView('tab-finanzas', 'fin-ganancias', this)">Ganancias Brutas</button>
+                    <button class="subnav-btn" data-sub="fin-inventario" onclick="switchSubView('tab-finanzas', 'fin-inventario', this)">Inventario y Tarifario</button>
+                    <button class="subnav-btn" data-sub="fin-configuracion" onclick="switchSubView('tab-finanzas', 'fin-configuracion', this)">Configuración y Seguridad</button>
+                </div>
+
+                <!-- Subvista 1: Clientes y Facturación -->
+                <div id="fin-clientes" class="subview-panel">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h3>Clientes y Emisión de Facturas</h3>
+                                <p class="muted-text">Registre o modifique clientes y emita facturas con el detalle completo e importe real</p>
+                            </div>
+                            <div class="btn-group">
+                                <button class="btn btn-outline" onclick="prepararNuevoCliente()">+ Nuevo Cliente</button>
+                                <button class="btn btn-primary" onclick="prepararNuevaFactura()">Emitir Factura</button>
+                            </div>
+                        </div>
+
+                        <div id="panel-form-cliente" class="subpanel hidden">
+                            <div class="subpanel-header">
+                                <h4 id="cli-form-title">Registrar Cliente</h4>
+                                <button type="button" class="btn btn-sm btn-outline" onclick="cancelarEdicionCliente()">Cancelar</button>
+                            </div>
+                            <form id="form-cliente">
+                                <input type="hidden" id="cli-edit-id" />
+                                <div class="form-row-3">
+                                    <div class="form-group">
+                                        <label>Tipo Identificación *</label>
+                                        <select id="cli-tipo-id" onchange="actualizarReglaIdentificacionCliente()">
+                                            <option value="CEDULA">Cédula</option>
+                                            <option value="RUC">RUC</option>
+                                            <option value="PASAPORTE">Pasaporte</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label id="lbl-cli-identificacion">Número de Cédula (10 dígitos) *</label>
+                                        <input type="text" id="cli-identificacion" maxlength="10" required placeholder="Ej. 1712345678" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Razón Social / Nombres Completos *</label>
+                                        <input type="text" id="cli-nombre" required placeholder="Nombres y apellidos o razón social" />
+                                    </div>
+                                </div>
+                                <div class="form-row-3">
+                                    <div class="form-group">
+                                        <label>Teléfono / WhatsApp *</label>
+                                        <input type="text" id="cli-telefono" required placeholder="0999999999" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Correo Electrónico *</label>
+                                        <input type="email" id="cli-correo" required placeholder="cliente@correo.com" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Convenio / Tipo de Cliente</label>
+                                        <select id="cli-convenio">
+                                            <option value="Particular">Particular</option>
+                                            <option value="Convenio / Seguro">Convenio / Seguro</option>
+                                            <option value="Corporativo">Corporativo</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label>Sector</label>
+                                        <input type="text" id="cli-sector" value="Quito" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Dirección *</label>
+                                        <input type="text" id="cli-direccion" required placeholder="Dirección de domicilio o matriz" />
+                                    </div>
+                                </div>
+                                <button type="submit" id="btn-guardar-cliente" class="btn btn-primary">Guardar Cliente</button>
+                            </form>
+                        </div>
+
+                        <div id="panel-facturar-cliente" class="subpanel hidden">
+                            <div class="subpanel-header">
+                                <h4>Emitir Factura</h4>
+                                <button type="button" class="btn btn-sm btn-outline" onclick="toggleFormPanel('panel-facturar-cliente', false)">Cerrar</button>
+                            </div>
+                            <form id="form-factura-cliente">
+                                <div class="form-row-3">
+                                    <div class="form-group">
+                                        <label>Cliente *</label>
+                                        <select id="fac-cliente" required onchange="actualizarVistaPreviaClienteFactura()"></select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Proforma Asociada (Opcional)</label>
+                                        <select id="fac-proforma-ref" onchange="cargarProformaEnFactura(this.value)">
+                                            <option value="">-- Sin proforma vinculada --</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Forma de Pago</label>
+                                        <select id="fac-forma-pago">
+                                            <option value="Efectivo">Efectivo</option>
+                                            <option value="Transferencia bancaria">Transferencia bancaria</option>
+                                            <option value="Tarjeta de crédito/débito">Tarjeta de crédito/débito</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div id="fac-datos-cliente-preview" class="fac-context-banner hidden"></div>
+
+                                <div class="form-row-3">
+                                    <div class="form-group">
+                                        <label>Ítem del Tarifario</label>
+                                        <select id="fac-select-prod"></select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Cantidad</label>
+                                        <input type="number" id="fac-item-cant" min="1" value="1" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Acción de Tarifario</label>
+                                        <button type="button" class="btn btn-outline" onclick="agregarItemFactura()">+ Agregar Ítem</button>
+                                    </div>
+                                </div>
+
+                                <div class="form-row-3">
+                                    <div class="form-group">
+                                        <label>Concepto / Detalle Personalizado</label>
+                                        <input type="text" id="fac-custom-desc" placeholder="Ej. Servicio exequial completo / Cofre / Sala" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Valor Unitario / Total Real ($)</label>
+                                        <input type="number" id="fac-custom-precio" step="0.01" min="0" placeholder="0.00" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>IVA del Detalle / Ajuste</label>
+                                        <div class="btn-group">
+                                            <select id="fac-custom-iva" style="max-width:110px;">
+                                                <option value="15">15%</option>
+                                                <option value="0">0%</option>
+                                            </select>
+                                            <button type="button" class="btn btn-outline" onclick="agregarDetallePersonalizadoFactura()">+ Agregar Detalle</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label>Total Real Objetivo de la Factura ($ opcional para ajuste exacto)</label>
+                                        <input type="number" id="fac-total-objetivo" step="0.01" min="0" placeholder="Ej. 2849.00" oninput="recalcularTotalesFactura()" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Observaciones / Datos Adicionales de Factura</label>
+                                        <input type="text" id="fac-observaciones" placeholder="Fallecido, modalidad, sala, convenio o notas" />
+                                    </div>
+                                </div>
+
+                                <div class="table-responsive">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th>Código</th>
+                                                <th>Descripción</th>
+                                                <th>Cant.</th>
+                                                <th>V. Unit.</th>
+                                                <th>IVA</th>
+                                                <th>Subtotal</th>
+                                                <th>Acción</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tbody-fac-items"></tbody>
+                                    </table>
+                                </div>
+
+                                <div class="invoice-summary-box">
+                                    <div><span>Subtotal sin impuestos:</span><strong id="fac-sub-15">$0.00</strong></div>
+                                    <div><span>Base 0%:</span><strong id="fac-sub-0">$0.00</strong></div>
+                                    <div><span>IVA:</span><strong id="fac-iva-val">$0.00</strong></div>
+                                    <div class="invoice-total"><span>Total Real a Facturar:</span><strong id="fac-total">$0.00</strong></div>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary">Emitir Factura y Registrar Ingreso</button>
+                            </form>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Identificación</th>
+                                        <th>Cliente / Convenio</th>
+                                        <th>Teléfono / Sector</th>
+                                        <th>Correo</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-clientes"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Subvista 2: Ingresos Facturados -->
+                <div id="fin-ingresos" class="subview-panel hidden">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h3>Ingresos Facturados</h3>
+                                <p class="muted-text">Suma estricta de facturas emitidas (las proformas sin facturar no suman ingresos)</p>
+                            </div>
+                            <button class="btn btn-primary" onclick="irAEmitirFacturaEnClientes()">+ Emitir Nueva Factura</button>
+                        </div>
+
+                        <div class="stats-grid-3">
+                            <div class="stat-card">
+                                <span class="stat-label">Total Ingresos Facturados</span>
+                                <strong id="mod-ing-total" class="stat-value">$0.00</strong>
+                                <small id="mod-ing-count" class="muted-text">0 facturas emitidas</small>
+                            </div>
+                            <div class="stat-card">
+                                <span class="stat-label">Subtotal sin Impuestos</span>
+                                <strong id="mod-ing-subtotal" class="stat-value">$0.00</strong>
+                                <small class="muted-text">Base imponible acumulada</small>
+                            </div>
+                            <div class="stat-card">
+                                <span class="stat-label">IVA Facturado</span>
+                                <strong id="mod-ing-iva" class="stat-value">$0.00</strong>
+                                <small class="muted-text">Impuesto al valor agregado</small>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>N.º Factura</th>
+                                        <th>Fecha</th>
+                                        <th>Cliente</th>
+                                        <th>Forma de Pago</th>
+                                        <th>Subtotal</th>
+                                        <th>IVA</th>
+                                        <th>Total</th>
+                                        <th>Comprobante</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-facturas"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Subvista 3: Gastos Operativos -->
+                <div id="fin-gastos" class="subview-panel hidden">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h3>Gastos Operativos</h3>
+                                <p class="muted-text">Registro y modificación de egresos que se restan de los ingresos para obtener la ganancia bruta</p>
+                            </div>
+                            <button class="btn btn-primary" onclick="prepararNuevoEgreso()">+ Registrar Gasto</button>
+                        </div>
+
+                        <div id="panel-form-egreso" class="subpanel hidden">
+                            <div class="subpanel-header">
+                                <h4 id="egr-form-title">Nuevo Gasto Operativo</h4>
+                                <button type="button" class="btn btn-sm btn-outline" onclick="cancelarEdicionEgreso()">Cancelar</button>
+                            </div>
+                            <form id="form-egreso">
+                                <input type="hidden" id="egr-edit-id" />
+                                <div class="form-row-3">
+                                    <div class="form-group">
+                                        <label>Categoría *</label>
+                                        <select id="egr-categoria">
+                                            <option value="COMBUSTIBLE_TRASLADOS">Combustible y Traslados</option>
+                                            <option value="PROVEEDORES_INSUMOS">Proveedores / Cofres / Insumos</option>
+                                            <option value="LIMPIEZA_DESINFECCION">Limpieza y Desinfección de Salas</option>
+                                            <option value="CAFETERIA_SALAS">Cafetería y Salas</option>
+                                            <option value="NOMINA_HONORARIOS">Nómina / Honorarios</option>
+                                            <option value="SERVICIOS_BASICOS">Servicios Básicos / Arriendos</option>
+                                            <option value="OTROS">Otros Gastos</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Monto ($) *</label>
+                                        <input type="number" id="egr-monto" step="0.01" min="0.01" required placeholder="0.00" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Fecha *</label>
+                                        <input type="date" id="egr-fecha" required />
+                                    </div>
+                                </div>
+                                <div class="form-row-3">
+                                    <div class="form-group">
+                                        <label>Concepto *</label>
+                                        <input type="text" id="egr-concepto" required placeholder="Detalle del gasto" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>N.º Recibo / Factura</label>
+                                        <input type="text" id="egr-ref" placeholder="001-001-000000123" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Expediente Asociado</label>
+                                        <select id="egr-servicio"></select>
+                                    </div>
+                                </div>
+                                <button type="submit" id="btn-guardar-egreso" class="btn btn-primary">Guardar Gasto</button>
+                            </form>
+                        </div>
+
+                        <div class="stats-grid-3">
+                            <div class="stat-card">
+                                <span class="stat-label">Total Gastos Operativos</span>
+                                <strong id="mod-gas-total" class="stat-value">$0.00</strong>
+                                <small id="mod-gas-count" class="muted-text">0 gastos registrados</small>
+                            </div>
+                            <div class="stat-card">
+                                <span class="stat-label">Promedio por Gasto</span>
+                                <strong id="mod-gas-promedio" class="stat-value">$0.00</strong>
+                                <small class="muted-text">Media de egresos</small>
+                            </div>
+                            <div class="stat-card">
+                                <span class="stat-label">Mayor Categoría</span>
+                                <strong id="mod-gas-top" class="stat-value">-</strong>
+                                <small id="mod-gas-top-val" class="muted-text">$0.00</small>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Fecha</th>
+                                        <th>Categoría</th>
+                                        <th>Concepto</th>
+                                        <th>Referencia</th>
+                                        <th>Registrado por</th>
+                                        <th>Monto</th>
+                                        <th>Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-egresos"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Subvista 4: Ganancias Brutas -->
+                <div id="fin-ganancias" class="subview-panel hidden">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h3>Ganancias Brutas (Ingresos - Gastos)</h3>
+                                <p class="muted-text">Cálculo directo: Ganancia Bruta = Ingresos Facturados - Gastos Operativos</p>
+                            </div>
+                        </div>
+
+                        <div class="stats-grid-3">
+                            <div class="stat-card">
+                                <span class="stat-label">Ingresos Facturados</span>
+                                <strong id="rep-ingresos" class="stat-value">$0.00</strong>
+                                <small class="muted-text">Total de facturas emitidas</small>
+                            </div>
+                            <div class="stat-card">
+                                <span class="stat-label">Gastos Operativos</span>
+                                <strong id="rep-egresos" class="stat-value">$0.00</strong>
+                                <small class="muted-text">Total de gastos registrados</small>
+                            </div>
+                            <div class="stat-card highlight">
+                                <span class="stat-label">Ganancia Bruta</span>
+                                <strong id="rep-ganancia" class="stat-value">$0.00</strong>
+                                <small id="rep-margen" class="muted-text">Margen bruto: 0.0%</small>
+                            </div>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Mes</th>
+                                        <th>Ingresos</th>
+                                        <th>Gastos</th>
+                                        <th>Ganancia Bruta</th>
+                                        <th>Margen</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-ganancias-mensuales"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Subvista 5: Inventario y Tarifario -->
+                <div id="fin-inventario" class="subview-panel hidden">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h3>Inventario de Cofres, Urnas y Tarifario</h3>
+                                <p class="muted-text">Registro, modificación, control de existencias, alertas de stock mínimo y precios base</p>
+                            </div>
+                            <button class="btn btn-primary" onclick="prepararNuevoProducto()">+ Nuevo Ítem</button>
+                        </div>
+
+                        <div id="panel-form-producto" class="subpanel hidden">
+                            <div class="subpanel-header">
+                                <h4 id="prod-form-title">Registrar Ítem de Inventario o Tarifario</h4>
+                                <button type="button" class="btn btn-sm btn-outline" onclick="cancelarEdicionProducto()">Cancelar</button>
+                            </div>
+                            <form id="form-producto">
+                                <input type="hidden" id="prod-edit-id" />
+                                <div class="form-row-3">
+                                    <div class="form-group">
+                                        <label>Código *</label>
+                                        <input type="text" id="prod-codigo" required placeholder="COF-001" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Nombre *</label>
+                                        <input type="text" id="prod-nombre" required placeholder="Cofre de madera / Servicio" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Categoría</label>
+                                        <select id="prod-categoria">
+                                            <option value="ATAUD">Cofre / Ataúd</option>
+                                            <option value="URNA">Urna</option>
+                                            <option value="SALA">Sala</option>
+                                            <option value="TRASLADO">Traslado</option>
+                                            <option value="CREMACION">Cremación</option>
+                                            <option value="CAFETERIA">Cafetería</option>
+                                            <option value="OTRO">Otro</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-row-3">
+                                    <div class="form-group">
+                                        <label>Tipo</label>
+                                        <select id="prod-tipo">
+                                            <option value="BIEN">Bien (controla stock)</option>
+                                            <option value="SERVICIO">Servicio</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Precio Unitario ($) *</label>
+                                        <input type="number" id="prod-precio" step="0.01" min="0" required value="0.00" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Tarifa IVA</label>
+                                        <select id="prod-iva">
+                                            <option value="15">15%</option>
+                                            <option value="0">0%</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label>Stock Actual</label>
+                                        <input type="number" id="prod-stock" min="0" value="0" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Stock Mínimo</label>
+                                        <input type="number" id="prod-stock-min" min="0" value="0" />
+                                    </div>
+                                </div>
+                                <button type="submit" id="btn-guardar-producto" class="btn btn-primary">Guardar Ítem</button>
+                            </form>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Código</th>
+                                        <th>Nombre</th>
+                                        <th>Categoría</th>
+                                        <th>Precio</th>
+                                        <th>IVA</th>
+                                        <th>Stock</th>
+                                        <th>Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-productos"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Subvista 6: Configuración y Seguridad -->
+                <div id="fin-configuracion" class="subview-panel hidden">
+                    <div id="firma-vigencia-alert" class="alert alert-warning hidden"></div>
+
+                    <div class="grid-2">
+                        <div class="card">
+                            <h3>Parámetros de Facturación y Comprobantes</h3>
+                            <form id="form-sri-config">
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label>Ambiente</label>
+                                        <select id="sri-ambiente">
+                                            <option value="1">Pruebas (1)</option>
+                                            <option value="2">Producción (2)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Régimen Tributario</label>
+                                        <select id="sri-regimen">
+                                            <option value="GENERAL">General</option>
+                                            <option value="RIMPE_EMPRENDEDOR">RIMPE Emprendedor</option>
+                                            <option value="RIMPE_NEGOCIO_POPULAR">RIMPE Negocio Popular</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <label>Obligado a Llevar Contabilidad</label>
+                                        <select id="sri-contabilidad">
+                                            <option value="false">No</option>
+                                            <option value="true">Sí</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>RUC Proveedor Software</label>
+                                        <input type="text" id="sri-ruc-prov" maxlength="13" />
+                                    </div>
+                                </div>
+                                <div class="form-row-3">
+                                    <div class="form-group">
+                                        <label>Establecimiento</label>
+                                        <input type="text" id="sri-estab" maxlength="3" value="001" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Punto de Emisión</label>
+                                        <input type="text" id="sri-pto" maxlength="3" value="001" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Secuencial Actual</label>
+                                        <input type="number" id="sri-secuencial" min="1" value="1" />
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Vigencia Certificado Firma Electrónica</label>
+                                    <input type="date" id="sri-firma-vigencia" />
+                                </div>
+                                <button type="submit" class="btn btn-primary">Guardar Configuración</button>
+                            </form>
+                        </div>
+
+                        <div class="card">
+                            <h3>Seguridad de Sesión</h3>
+                            <form id="form-seguridad-sesion">
+                                <div class="form-group">
+                                    <label>Cierre Automático por Inactividad (minutos)</label>
+                                    <select id="sec-timeout-min">
+                                        <option value="15">15 minutos</option>
+                                        <option value="30">30 minutos</option>
+                                        <option value="60">60 minutos</option>
+                                        <option value="120">120 minutos</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Bloqueo si la pestaña permanece oculta (minutos)</label>
+                                    <select id="sec-blur-lock">
+                                        <option value="0">Desactivado</option>
+                                        <option value="5">5 minutos</option>
+                                        <option value="15">15 minutos</option>
+                                        <option value="30">30 minutos</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn btn-outline">Guardar Política de Sesión</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3>Usuarios y Roles del Equipo</h3>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Nombre</th>
+                                        <th>Correo</th>
+                                        <th>Rol</th>
+                                        <th>Estado</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-equipo"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3>Registro de Auditoría de Sesión</h3>
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Fecha y Hora</th>
+                                        <th>Usuario</th>
+                                        <th>Evento</th>
+                                        <th>Detalle</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-auditoria-seg"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL OBITUARIO QR -->
+    <div id="qr-modal" class="modal hidden">
+        <div class="modal-card">
+            <h3 id="qr-title">Obituario Digital</h3>
+            <p id="qr-sala-info" class="muted-text"></p>
+            <div id="qrcode-container" class="qr-box"></div>
+            <p id="qr-url-text" class="qr-url"></p>
+            <div class="btn-group modal-actions">
+                <a id="qr-open-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Abrir Obituario</a>
+                <button type="button" class="btn btn-outline" onclick="copiarEnlaceQR()">Copiar Enlace</button>
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('qr-modal').classList.add('hidden')">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL ENVÍO DE PROFORMA -->
+    <div id="enviar-proforma-modal" class="modal hidden">
+        <div class="modal-card modal-card-wide">
+            <h3 id="env-prf-titulo">Proforma</h3>
+            <p id="env-prf-subtitulo" class="muted-text"></p>
+
+            <div class="form-group" style="margin-top:0.75rem;">
+                <label>Correo electrónico del solicitante</label>
+                <input type="email" id="env-prf-correo-input" placeholder="correo@cliente.com" />
+            </div>
+
+            <div id="env-prf-vista-previa" class="prf-preview-box"></div>
+            <textarea id="env-prf-texto" class="hidden"></textarea>
+
+            <div class="btn-group modal-actions">
+                <button type="button" class="btn btn-primary" onclick="enviarProformaPorWhatsApp()">WhatsApp</button>
+                <button type="button" class="btn btn-outline" onclick="enviarProformaPorCorreo()">Correo</button>
+                <button type="button" class="btn btn-outline" onclick="copiarTextoProformaModal()">Copiar Texto</button>
+                <button type="button" class="btn btn-outline" onclick="imprimirProformaModal()">Imprimir / PDF</button>
+                <button type="button" class="btn btn-secondary" onclick="cerrarModalEnvioProforma()">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL FACTURA EMITIDA -->
+    <div id="factura-emitida-modal" class="modal hidden">
+        <div class="modal-card modal-card-wide">
+            <h3 id="fac-emitida-titulo">Factura Emitida</h3>
+            <p id="fac-emitida-subtitulo" class="muted-text"></p>
+            <div id="fac-emitida-cuerpo" class="prf-preview-box"></div>
+            <div class="btn-group modal-actions">
+                <button type="button" id="btn-fac-emitida-xml" class="btn btn-outline">Descargar XML</button>
+                <button type="button" class="btn btn-outline" onclick="imprimirFacturaEmitidaModal()">Imprimir / PDF</button>
+                <button type="button" class="btn btn-primary" onclick="irAVerIngresosEmitidos()">Ver en Ingresos</button>
+                <button type="button" class="btn btn-secondary" onclick="cerrarModalFacturaEmitida()">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL AVISO DE INACTIVIDAD -->
+    <div id="session-warning-modal" class="modal hidden">
+        <div class="modal-card">
+            <h3>Aviso de Inactividad</h3>
+            <p class="muted-text">Su sesión se cerrará automáticamente en <strong id="session-modal-countdown">02:00</strong> por seguridad.</p>
+            <div class="btn-group modal-actions">
+                <button type="button" class="btn btn-primary" onclick="extenderSesionActiva()">Mantener Sesión Activa</button>
+                <button type="button" class="btn btn-outline" onclick="cerrarSesionSegura('Cierre desde aviso de inactividad')">Cerrar Ahora</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
