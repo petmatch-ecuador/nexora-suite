@@ -4,15 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Nexora Suite | Software para Funerarias y Gestión Exequial en la Nube</title>
-  <meta name="description" content="Software en la nube para funerarias en Ecuador y Latinoamérica. Genera proformas por WhatsApp, controla salas de velación, cofres, expedientes y reportes financieros desde $29/mes.">
-  <meta name="keywords" content="software para funerarias, sistema gestion funeraria, programa para funerarias ecuador, proformas funerarias, control salas de velacion, inventario cofres, nexora suite">
+  <meta name="description" content="Software en la nube para funerarias en Ecuador y Latinoamérica. Genera proformas por WhatsApp, controla salas de velación, cofres, expedientes y reportes financieros desde $29/mes o desarrollos a medida.">
+  <meta name="keywords" content="software para funerarias, sistema gestion funeraria, programa para funerarias ecuador, proformas funerarias, control salas de velacion, inventario cofres, software funerario a medida, nexora suite">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://funeraria.nexoraec.com/">
 
   <!-- Open Graph / Redes Sociales -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="Nexora Suite | Software para Funerarias en la Nube">
-  <meta property="og:description" content="Administra proformas, salas de velación, obituarios QR, inventario y finanzas de tu funeraria desde cualquier dispositivo. Planes desde $29 USD/mes.">
+  <meta property="og:description" content="Administra proformas, salas de velación, obituarios QR, inventario y finanzas de tu funeraria desde cualquier dispositivo. Planes desde $29 USD/mes y desarrollos personalizados.">
   <meta property="og:url" content="https://funeraria.nexoraec.com/">
 
   <!-- Datos Estructurados para Google (Rich Snippets) -->
@@ -23,7 +23,7 @@
     "name": "Nexora Suite",
     "applicationCategory": "BusinessApplication",
     "operatingSystem": "Web, Windows, macOS, Android, iOS",
-    "description": "Sistema integral en la nube para gestión de agencias funerarias: proformas por WhatsApp, salas de velación, obituarios con código QR, inventario de cofres y reportes ejecutivos.",
+    "description": "Sistema integral en la nube para gestión de agencias funerarias: proformas por WhatsApp, salas de velación, obituarios con código QR, inventario de cofres, reportes ejecutivos y desarrollos personalizados.",
     "offers": {
       "@type": "AggregateOffer",
       "priceCurrency": "USD",
@@ -64,6 +64,8 @@
     .btn-primary:hover { background: var(--accent-hover); }
     .btn-whatsapp { background: var(--whatsapp); color: #fff; }
     .btn-whatsapp:hover { background: var(--whatsapp-hover); }
+    .btn-secondary-light { background: #f1f5f9; color: var(--primary); border: 1px solid var(--border); }
+    .btn-secondary-light:hover { background: #e2e8f0; }
 
     /* Hero */
     .hero { text-align: center; padding: 4.5rem 5% 3.5rem; max-width: 960px; margin: 0 auto; }
@@ -97,13 +99,36 @@
     .plan-list { list-style: none; margin-bottom: 2rem; }
     .plan-list li { padding: 0.45rem 0; font-size: 0.94rem; color: var(--text); border-bottom: 1px solid #f1f5f9; }
     .plan-list li::before { content: "✓ "; color: var(--accent); font-weight: 700; }
-    .payment-note { text-align: center; margin-top: 2rem; padding: 1.2rem; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; color: #1e3a8a; font-size: 0.95rem; }
+    .plan-actions { display: flex; flex-direction: column; gap: 0.6rem; }
+
+    /* Bloque Desarrollo a Medida */
+    .custom-plan-box { margin-top: 2rem; background: var(--card); border: 1px solid var(--border); border-left: 5px solid var(--primary); border-radius: 12px; padding: 2rem; display: flex; flex-wrap: wrap; gap: 1.5rem; justify-content: space-between; align-items: center; box-shadow: 0 4px 12px rgba(15,23,42,0.04); }
+    .custom-plan-info { flex: 1 1 560px; }
+    .custom-plan-tag { display: inline-block; background: #f1f5f9; color: var(--primary); font-size: 0.8rem; font-weight: 700; padding: 0.25rem 0.7rem; border-radius: 6px; margin-bottom: 0.6rem; border: 1px solid var(--border); }
+    .custom-plan-info h3 { font-size: 1.35rem; color: var(--primary); margin-bottom: 0.5rem; }
+    .custom-plan-info p { color: var(--muted); font-size: 0.96rem; margin-bottom: 0.9rem; }
+    .custom-tags { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .custom-tags span { background: #f8fafc; border: 1px solid var(--border); color: var(--text); font-size: 0.85rem; padding: 0.3rem 0.7rem; border-radius: 6px; }
+    .custom-plan-cta { flex: 0 1 280px; text-align: center; }
+    .custom-price-label { font-size: 1.15rem; font-weight: 800; color: var(--primary); margin-bottom: 0.25rem; }
+    .custom-price-sub { font-size: 0.86rem; color: var(--muted); margin-bottom: 1rem; }
+
+    .payment-note { text-align: center; margin-top: 1.75rem; padding: 1.2rem; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; color: #1e3a8a; font-size: 0.95rem; }
 
     /* FAQ */
     .faq-grid { display: grid; gap: 1rem; max-width: 880px; margin: 0 auto; }
     .faq-item { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1.4rem; }
     .faq-item h3 { font-size: 1.05rem; color: var(--primary); margin-bottom: 0.4rem; }
     .faq-item p { font-size: 0.94rem; color: var(--muted); }
+
+    /* Modal de Pago con Tarjeta */
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 999; align-items: center; justify-content: center; padding: 1rem; }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { background: #fff; border-radius: 12px; max-width: 460px; width: 100%; padding: 1.75rem; border: 1px solid var(--border); box-shadow: 0 20px 40px rgba(0,0,0,0.2); }
+    .modal-box h3 { color: var(--primary); font-size: 1.3rem; margin-bottom: 0.5rem; }
+    .modal-box p { color: var(--muted); font-size: 0.94rem; margin-bottom: 1rem; }
+    .modal-summary { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 1.25rem; font-size: 0.95rem; }
+    .modal-actions { display: flex; flex-direction: column; gap: 0.65rem; }
 
     /* Footer */
     footer { background: var(--primary); color: #cbd5e1; text-align: center; padding: 2.5rem 5%; margin-top: 3rem; font-size: 0.9rem; }
@@ -112,6 +137,7 @@
     @media (max-width: 768px) {
       .nav-links { display: none; }
       .hero h1 { font-size: 1.9rem; }
+      .custom-plan-cta { flex: 1 1 100%; }
     }
   </style>
 </head>
@@ -120,13 +146,13 @@
   <header>
     <a href="#" class="brand">NEXORA SUITE</a>
     <nav class="nav-links">
-      <a href="#funciones" class="link">Módulos</a>
-      <a href="#planes" class="link">Planes y Precios</a>
+      <a href="funciones.html" class="link">Funciones</a>
+      <a href="planes.html" class="link">Planes y Precios</a>
       <a href="#preguntas" class="link">Preguntas Frecuentes</a>
     </nav>
     <div class="nav-actions">
       <a href="app.html" class="btn btn-outline">Iniciar Sesión</a>
-      <a href="app.html" class="btn btn-primary">Probar Demo</a>
+      <a href="app.html?modo=demo" class="btn btn-primary">Probar Demo (3 días)</a>
     </div>
   </header>
 
@@ -137,7 +163,7 @@
       <p>Optimiza cada etapa de tu agencia funeraria desde cualquier computadora o celular. Genera proformas detalladas en segundos, envíalas por WhatsApp o correo, gestiona salas de velación, expedientes y controla tus ingresos y ganancias reales.</p>
       <div class="hero-cta">
         <a href="#planes" class="btn btn-primary" style="padding: 0.85rem 1.8rem; font-size: 1rem;">Ver Planes y Precios</a>
-        <a href="https://wa.me/593999140028?text=Hola,%20deseo%20informaci%C3%B3n%20y%20una%20demostraci%C3%B3n%20de%20Nexora%20Suite%20para%20mi%20funeraria." target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding: 0.85rem 1.8rem; font-size: 1rem;">Solicitar Asesoría por WhatsApp</a>
+        <a href="https://wa.me/593999140028?text=Hola,%20deseo%20informaci%C3%B3n%20personalizada%20sobre%20Nexora%20Suite%20para%20mi%20funeraria." target="_blank" rel="noopener" class="btn btn-whatsapp" style="padding: 0.85rem 1.8rem; font-size: 1rem;">Contactar por WhatsApp</a>
       </div>
     </div>
 
@@ -169,7 +195,7 @@
     <section id="planes">
       <div class="section-title">
         <h2>Planes transparentes sin contratos forzosos</h2>
-        <p>Comienza con 7 días de prueba gratuita. Activa tu cuenta el mismo día.</p>
+        <p>Prueba el entorno demo por 3 días (con limpieza automática al vencer) o activa tu empresa tras el pago.</p>
       </div>
 
       <div class="pricing-grid">
@@ -189,7 +215,10 @@
               <li>Soporte técnico por WhatsApp</li>
             </ul>
           </div>
-          <a href="https://wa.me/593999140028?text=Hola,%20quiero%20contratar%20el%20Plan%20Esencial%20($29/mes)%20de%20Nexora%20Suite." target="_blank" rel="noopener" class="btn btn-primary" style="width:100%; text-align:center;">Activar Plan Esencial</a>
+          <div class="plan-actions">
+            <button type="button" class="btn btn-primary" style="width:100%;" onclick="abrirPagoPlan('Plan Esencial', '$29 USD / mes')">Pagar con Tarjeta (Débito / Crédito)</button>
+            <a href="https://wa.me/593999140028?text=Hola,%20deseo%20informaci%C3%B3n%20personalizada%20sobre%20el%20Plan%20Esencial%20($29/mes)%20de%20Nexora%20Suite." target="_blank" rel="noopener" class="btn btn-whatsapp" style="width:100%; text-align:center;">Consultar por WhatsApp</a>
+          </div>
         </div>
 
         <!-- Plan Profesional -->
@@ -209,7 +238,10 @@
               <li>Reportes ejecutivos de ingresos y ganancias</li>
             </ul>
           </div>
-          <a href="https://wa.me/593999140028?text=Hola,%20quiero%20contratar%20el%20Plan%20Profesional%20($49/mes)%20de%20Nexora%20Suite." target="_blank" rel="noopener" class="btn btn-primary" style="width:100%; text-align:center;">Activar Plan Profesional</a>
+          <div class="plan-actions">
+            <button type="button" class="btn btn-primary" style="width:100%;" onclick="abrirPagoPlan('Plan Profesional', '$49 USD / mes')">Pagar con Tarjeta (Débito / Crédito)</button>
+            <a href="https://wa.me/593999140028?text=Hola,%20deseo%20informaci%C3%B3n%20personalizada%20sobre%20el%20Plan%20Profesional%20($49/mes)%20de%20Nexora%20Suite." target="_blank" rel="noopener" class="btn btn-whatsapp" style="width:100%; text-align:center;">Consultar por WhatsApp</a>
+          </div>
         </div>
 
         <!-- Plan Corporativo -->
@@ -228,12 +260,35 @@
               <li>Soporte prioritario dedicado</li>
             </ul>
           </div>
-          <a href="https://wa.me/593999140028?text=Hola,%20quiero%20contratar%20el%20Plan%20Corporativo%20($89/mes)%20de%20Nexora%20Suite." target="_blank" rel="noopener" class="btn btn-primary" style="width:100%; text-align:center;">Activar Plan Corporativo</a>
+          <div class="plan-actions">
+            <button type="button" class="btn btn-primary" style="width:100%;" onclick="abrirPagoPlan('Plan Corporativo', '$89 USD / mes')">Pagar con Tarjeta (Débito / Crédito)</button>
+            <a href="https://wa.me/593999140028?text=Hola,%20deseo%20informaci%C3%B3n%20personalizada%20sobre%20el%20Plan%20Corporativo%20($89/mes)%20de%20Nexora%20Suite." target="_blank" rel="noopener" class="btn btn-whatsapp" style="width:100%; text-align:center;">Consultar por WhatsApp</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Plan a Medida / Desarrollo Personalizado -->
+      <div class="custom-plan-box">
+        <div class="custom-plan-info">
+          <span class="custom-plan-tag">SOLUCIÓN PERSONALIZADA A MEDIDA</span>
+          <h3>¿Necesitas módulos o funciones diseñadas exclusivamente para tu funeraria?</h3>
+          <p>Adaptamos <strong>Nexora Suite</strong> a la operación exacta de tu empresa. Desarrollamos funcionalidades adicionales en base a tu necesidad operativa, volumen de servicios y reglas internas (con inversión adicional según alcance).</p>
+          <div class="custom-tags">
+            <span>Parques memoriales y crematorios</span>
+            <span>Convenios y aseguradoras</span>
+            <span>Reportes gerenciales a medida</span>
+            <span>Integraciones y migración histórica</span>
+          </div>
+        </div>
+        <div class="custom-plan-cta">
+          <div class="custom-price-label">Cotización según requerimiento</div>
+          <div class="custom-price-sub">Evaluamos tu necesidad sin compromiso</div>
+          <a href="https://wa.me/593999140028?text=Hola,%20necesito%20cotizar%20una%20soluci%C3%B3n%20personalizada%20a%20medida%20en%20Nexora%20Suite%20para%20mi%20funeraria." target="_blank" rel="noopener" class="btn btn-whatsapp" style="width:100%;">Solicitar Cotización a Medida</a>
         </div>
       </div>
 
       <div class="payment-note">
-        <strong>Formas de pago flexibles:</strong> Aceptamos transferencia bancaria directa y tarjetas de débito o crédito. Activación inmediata tras confirmar tu suscripción.
+        <strong>Activación controlada por pago:</strong> La creación de una nueva empresa se habilita automáticamente una vez confirmado el pago con tarjeta de débito/crédito o transferencia bancaria directa. La demo gratuita tiene una duración máxima de 3 días con borrado automático de datos.
       </div>
     </section>
 
@@ -243,29 +298,85 @@
       </div>
       <div class="faq-grid">
         <div class="faq-item">
+          <h3>¿Cómo se crea una empresa nueva en el sistema?</h3>
+          <p>Para evitar registros no autorizados, la creación de empresa se habilita tras completar el pago del plan seleccionado y recibir tu código de activación.</p>
+        </div>
+        <div class="faq-item">
+          <h3>¿Cuánto dura la prueba demo y qué ocurre al terminar?</h3>
+          <p>El entorno de demostración está disponible por un máximo de 3 días (72 horas) desde su inicio. Al cumplirse el plazo, el acceso demo caduca y se eliminan automáticamente todos los registros creados en la prueba.</p>
+        </div>
+        <div class="faq-item">
+          <h3>¿Pueden desarrollar funciones especiales para nuestra agencia?</h3>
+          <p>Sí. Si tu funeraria requiere flujos especiales, control de parques memoriales, convenios corporativos o reportes propios, cotizamos y desarrollamos el módulo en base a tu necesidad.</p>
+        </div>
+        <div class="faq-item">
           <h3>¿Necesito instalar algún programa en las computadoras de la funeraria?</h3>
           <p>No. Nexora Suite funciona 100% en la nube. Puedes ingresar desde cualquier navegador en computadora, tablet o teléfono celular con tu usuario y contraseña.</p>
-        </div>
-        <div class="faq-item">
-          <h3>¿Cómo se envían las proformas a los familiares?</h3>
-          <p>Al guardar una cotización con los servicios elegidos (cofre, sala, traslado, cremación o inhumación), el sistema genera el resumen listo para enviarlo directamente al WhatsApp o correo electrónico del familiar.</p>
-        </div>
-        <div class="faq-item">
-          <h3>¿Puedo probar el sistema antes de comprar un plan?</h3>
-          <p>Sí. Puedes pulsar el botón "Probar Demo" en la parte superior o escribirnos por WhatsApp para activar 7 días de prueba gratuita con acceso completo.</p>
-        </div>
-        <div class="faq-item">
-          <h3>¿Mis datos y los de mis clientes están seguros?</h3>
-          <p>Sí. Toda la información viaja cifrada mediante certificado HTTPS y se respalda automáticamente en servidores en la nube con acceso restringido por usuario y rol.</p>
         </div>
       </div>
     </section>
   </main>
 
+  <!-- Modal de Pago con Tarjeta y Confirmación de Activación -->
+  <div id="modalPago" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
+    <div class="modal-box">
+      <h3 id="modalTitulo">Activar Suscripción con Tarjeta</h3>
+      <p>Completa el pago con tarjeta de débito o crédito para habilitar la creación de tu empresa en Nexora Suite.</p>
+      <div class="modal-summary">
+        <div><strong>Plan seleccionado:</strong> <span id="modalPlanNombre">Plan Profesional</span></div>
+        <div><strong>Tarifa:</strong> <span id="modalPlanPrecio">$49 USD / mes</span></div>
+        <div><strong>Habilitación:</strong> Creación de empresa desbloqueada tras pago</div>
+      </div>
+      <div class="modal-actions">
+        <a id="btnLinkTarjeta" href="#" target="_blank" rel="noopener" class="btn btn-primary" style="text-align:center;">Ir al Link de Pago con Tarjeta</a>
+        <a id="btnSoportePagoWhatsapp" href="#" target="_blank" rel="noopener" class="btn btn-whatsapp" style="text-align:center;">Enviar Comprobante / Hablar por WhatsApp</a>
+        <button type="button" class="btn btn-secondary-light" onclick="cerrarModalPago()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
   <footer>
     <p><strong>Nexora Suite</strong> — Software de Gestión Funeraria y Exequial en la Nube | Desarrollado por M&amp;M System</p>
-    <p style="margin-top: 0.5rem;">Contacto comercial: <a href="https://wa.me/593999140028" target="_blank" rel="noopener">+593 99 914 0028</a> | <a href="app.html">Acceso a Clientes</a></p>
+    <p style="margin-top: 0.5rem;">Contacto comercial: <a href="https://wa.me/593999140028" target="_blank" rel="noopener">+593 99 914 0028</a> | <a href="funciones.html">Módulos</a> | <a href="planes.html">Planes</a> | <a href="app.html">Acceso a Clientes</a></p>
   </footer>
+
+  <script>
+    // Configura aquí tus enlaces reales de pago con tarjeta (PayPhone, Kushki, Stripe, PayPal, etc.)
+    // Mientras estén vacíos, abrirá WhatsApp con el detalle del plan para cobro/activación.
+    const LINKS_PAGO_TARJETA = {
+      "Plan Esencial": "",
+      "Plan Profesional": "",
+      "Plan Corporativo": ""
+    };
+
+    function abrirPagoPlan(nombrePlan, precioPlan) {
+      document.getElementById("modalPlanNombre").textContent = nombrePlan;
+      document.getElementById("modalPlanPrecio").textContent = precioPlan;
+
+      const msgWhatsapp = encodeURIComponent(
+        `Hola, deseo realizar el pago del ${nombrePlan} (${precioPlan}) de Nexora Suite para habilitar la creación de mi empresa.`
+      );
+      const urlWhatsapp = `https://wa.me/593999140028?text=${msgWhatsapp}`;
+
+      const linkTarjeta = (LINKS_PAGO_TARJETA[nombrePlan] || "").trim();
+      const btnTarjeta = document.getElementById("btnLinkTarjeta");
+      btnTarjeta.href = linkTarjeta ? linkTarjeta : urlWhatsapp;
+      btnTarjeta.textContent = linkTarjeta
+        ? "Ir al Link de Pago con Tarjeta"
+        : "Solicitar Link de Pago con Tarjeta por WhatsApp";
+
+      document.getElementById("btnSoportePagoWhatsapp").href = urlWhatsapp;
+      document.getElementById("modalPago").classList.add("open");
+    }
+
+    function cerrarModalPago() {
+      document.getElementById("modalPago").classList.remove("open");
+    }
+
+    document.getElementById("modalPago").addEventListener("click", function (e) {
+      if (e.target === this) cerrarModalPago();
+    });
+  </script>
 
 </body>
 </html>
