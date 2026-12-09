@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 Disallow: /app.html
-Sitemap: https://TU-USUARIO.github.io/nexoraec/sitemap.xml
+Sitemap: https://funeraria.nexoraec.com/sitemap.xml
