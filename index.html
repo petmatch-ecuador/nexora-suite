@@ -146,8 +146,8 @@
   <header>
     <a href="#" class="brand">NEXORA SUITE</a>
     <nav class="nav-links">
-      <a href="funciones.html" class="link">Funciones</a>
-      <a href="planes.html" class="link">Planes y Precios</a>
+      <a href="#funciones" class="link">Módulos</a>
+      <a href="#planes" class="link">Planes y Precios</a>
       <a href="#preguntas" class="link">Preguntas Frecuentes</a>
     </nav>
     <div class="nav-actions">
@@ -288,7 +288,7 @@
       </div>
 
       <div class="payment-note">
-        <strong>Activación controlada por pago:</strong> La creación de una nueva empresa se habilita automáticamente una vez confirmado el pago con tarjeta de débito/crédito o transferencia bancaria directa. La demo gratuita tiene una duración máxima de 3 días con borrado automático de datos.
+        <strong>Activación controlada por pago:</strong> La creación de una nueva empresa se habilita automáticamente una vez confirmado el pago con tarjeta de débito/crédito o transferencia bancaria directa y activado el enlace enviado al correo. La demo gratuita dura máximo 3 días con borrado automático de datos.
       </div>
     </section>
 
@@ -299,11 +299,11 @@
       <div class="faq-grid">
         <div class="faq-item">
           <h3>¿Cómo se crea una empresa nueva en el sistema?</h3>
-          <p>Para evitar registros no autorizados, la creación de empresa se habilita tras completar el pago del plan seleccionado y recibir tu código de activación.</p>
+          <p>Tras realizar el pago se habilita la creación de empresa con su código y, al registrarse, se envía un enlace al correo electrónico para activar la cuenta y continuar.</p>
         </div>
         <div class="faq-item">
           <h3>¿Cuánto dura la prueba demo y qué ocurre al terminar?</h3>
-          <p>El entorno de demostración está disponible por un máximo de 3 días (72 horas) desde su inicio. Al cumplirse el plazo, el acceso demo caduca y se eliminan automáticamente todos los registros creados en la prueba.</p>
+          <p>El entorno de demostración dura máximo 3 días (72 horas) desde su inicio. Al vencer el plazo, el acceso caduca y se eliminan automáticamente todos los registros creados en la prueba.</p>
         </div>
         <div class="faq-item">
           <h3>¿Pueden desarrollar funciones especiales para nuestra agencia?</h3>
@@ -325,7 +325,7 @@
       <div class="modal-summary">
         <div><strong>Plan seleccionado:</strong> <span id="modalPlanNombre">Plan Profesional</span></div>
         <div><strong>Tarifa:</strong> <span id="modalPlanPrecio">$49 USD / mes</span></div>
-        <div><strong>Habilitación:</strong> Creación de empresa desbloqueada tras pago</div>
+        <div><strong>Activación:</strong> Habilita creación de empresa + enlace de verificación por correo</div>
       </div>
       <div class="modal-actions">
         <a id="btnLinkTarjeta" href="#" target="_blank" rel="noopener" class="btn btn-primary" style="text-align:center;">Ir al Link de Pago con Tarjeta</a>
@@ -337,12 +337,12 @@
 
   <footer>
     <p><strong>Nexora Suite</strong> — Software de Gestión Funeraria y Exequial en la Nube | Desarrollado por M&amp;M System</p>
-    <p style="margin-top: 0.5rem;">Contacto comercial: <a href="https://wa.me/593999140028" target="_blank" rel="noopener">+593 99 914 0028</a> | <a href="funciones.html">Módulos</a> | <a href="planes.html">Planes</a> | <a href="app.html">Acceso a Clientes</a></p>
+    <p style="margin-top: 0.5rem;">Contacto comercial: <a href="https://wa.me/593999140028" target="_blank" rel="noopener">+593 99 914 0028</a> | <a href="app.html">Acceso a Clientes</a></p>
   </footer>
 
   <script>
-    // Configura aquí tus enlaces reales de pago con tarjeta (PayPhone, Kushki, Stripe, PayPal, etc.)
-    // Mientras estén vacíos, abrirá WhatsApp con el detalle del plan para cobro/activación.
+    // Pega aquí tus enlaces reales de pago con tarjeta (PayPhone, Kushki, Stripe, PayPal, etc.)
+    // Mientras estén vacíos, el botón abrirá WhatsApp con el detalle del plan seleccionado.
     const LINKS_PAGO_TARJETA = {
       "Plan Esencial": "",
       "Plan Profesional": "",
