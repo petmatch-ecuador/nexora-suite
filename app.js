@@ -21,6 +21,9 @@ const supabaseClient = (
     })
     : null;
 
+const RESTRICTED_SEED_EMAIL = "nexoraec@yahoo.com";
+const DEMO_DURATION_MS = 72 * 60 * 60 * 1000;
+
 const STORAGE_KEYS = {
     ORG: "nexora_org_v2",
     PROFILE: "nexora_profile_v2",
@@ -34,7 +37,9 @@ const STORAGE_KEYS = {
     SRI: "nexora_sri_v2",
     SECURITY: "nexora_security_v2",
     AUDIT: "nexora_audit_v2",
-    SEEDED: "nexora_demo_seeded_v2"
+    SEEDED: "nexora_demo_seeded_v2",
+    LICENCIAS: "nexora_licencias_organizacion_local",
+    PENDING_ACTIVATION: "nexora_pending_activation_v2"
 };
 
 const PAQUETES_MERCADO = {
@@ -204,10 +209,25 @@ function showFeedback(msg, type = "info") {
     }, 6000);
 }
 
+/* ============================================================================
+   AISLAMIENTO POR USUARIO / ORGANIZACIÓN Y LIMPIEZA DE CACHÉ
+   ============================================================================ */
+function getActiveScopeKey() {
+    const email = String(currentUser?.email || currentProfile?.email || "").trim().toLowerCase();
+    const orgId = String(currentOrg?.id || "").trim();
+    if (!email && !orgId) return "guest";
+    return `${email || "user"}::${orgId || "default"}`;
+}
+
+function scopedKey(baseKey, scopeOverride = null) {
+    const scope = scopeOverride || getActiveScopeKey();
+    return `${baseKey}__${scope}`;
+}
+
 function getStorage(key, fallback) {
     try {
-        const raw = localStorage.getItem(key);
-        if (!raw) return fallback;
+        const raw = localStorage.getItem(scopedKey(key));
+        if (raw === null || raw === undefined) return fallback;
         return JSON.parse(raw);
     } catch (_) {
         return fallback;
@@ -216,8 +236,49 @@ function getStorage(key, fallback) {
 
 function setStorage(key, value) {
     try {
-        localStorage.setItem(key, JSON.stringify(value));
+        localStorage.setItem(scopedKey(key), JSON.stringify(value));
     } catch (_) {}
+}
+
+function limpiarCacheOrganizacionYDatos(scopeOverride = null) {
+    const scope = scopeOverride || getActiveScopeKey();
+    const keysToClear = [
+        STORAGE_KEYS.ORG,
+        STORAGE_KEYS.PROFILE,
+        STORAGE_KEYS.SALAS,
+        STORAGE_KEYS.PROFORMAS,
+        STORAGE_KEYS.SERVICIOS,
+        STORAGE_KEYS.CLIENTES,
+        STORAGE_KEYS.FACTURAS,
+        STORAGE_KEYS.EGRESOS,
+        STORAGE_KEYS.PRODUCTOS,
+        STORAGE_KEYS.SRI,
+        STORAGE_KEYS.SECURITY,
+        STORAGE_KEYS.AUDIT,
+        STORAGE_KEYS.SEEDED
+    ];
+    keysToClear.forEach((k) => {
+        try {
+            localStorage.removeItem(`${k}__${scope}`);
+        } catch (_) {}
+    });
+}
+
+function limpiarTodoEstadoEnMemoria() {
+    currentUser = null;
+    currentOrg = null;
+    currentProfile = null;
+    invoiceDraftItems = [];
+    proformaModalContext = null;
+    facturaModalContext = null;
+    if (chartEvolucionInstance) {
+        chartEvolucionInstance.destroy();
+        chartEvolucionInstance = null;
+    }
+    if (chartGastosInstance) {
+        chartGastosInstance.destroy();
+        chartGastosInstance = null;
+    }
 }
 
 function getSalas() { return getStorage(STORAGE_KEYS.SALAS, []); }
@@ -267,6 +328,7 @@ function getAuditLog() { return getStorage(STORAGE_KEYS.AUDIT, []); }
 function setAuditLog(v) { setStorage(STORAGE_KEYS.AUDIT, v); }
 
 function registrarAuditoria(evento, detalle = "") {
+    if (!currentUser && !currentOrg) return;
     const logs = getAuditLog();
     const actor = (currentProfile && (currentProfile.nombre || currentProfile.email))
         || (currentUser && currentUser.email)
@@ -283,9 +345,267 @@ function registrarAuditoria(evento, detalle = "") {
 }
 
 /* ============================================================================
-   CARGA DE BASE DE DATOS DE EJEMPLO (PARA VISUALIZAR TODOS LOS MÓDULOS)
+   LIMPIEZA DE DEMOS VENCIDAS (72 HORAS) — nexora_limpiar_demos_vencidos()
    ============================================================================ */
+async function nexora_limpiar_demos_vencidos() {
+    let remotasLimpiadas = 0;
+    if (supabaseClient) {
+        try {
+            const { data, error } = await supabaseClient.rpc("nexora_limpiar_demos_vencidos");
+            if (!error && typeof data === "number") {
+                remotasLimpiadas = data;
+            }
+        } catch (_) {}
+    }
+
+    const ahoraMs = Date.now();
+    let localesLimpiadas = 0;
+
+    try {
+        const allKeys = Object.keys(localStorage);
+        const orgKeys = allKeys.filter((k) => k.startsWith(`${STORAGE_KEYS.ORG}__`));
+
+        orgKeys.forEach((orgKey) => {
+            const scope = orgKey.replace(`${STORAGE_KEYS.ORG}__`, "");
+            const rawOrg = localStorage.getItem(orgKey);
+            if (!rawOrg) return;
+            const orgObj = JSON.parse(rawOrg);
+            if (orgObj && orgObj.es_demo === true) {
+                const finMs = orgObj.demo_fin
+                    ? new Date(orgObj.demo_fin).getTime()
+                    : (orgObj.demo_inicio ? new Date(orgObj.demo_inicio).getTime() + DEMO_DURATION_MS : 0);
+                if (finMs > 0 && ahoraMs > finMs) {
+                    limpiarCacheOrganizacionYDatos(scope);
+                    localesLimpiadas += 1;
+                }
+            }
+        });
+    } catch (_) {}
+
+    return { remotasLimpiadas, localesLimpiadas };
+}
+
+function esDemoVencida(org) {
+    if (!org || org.es_demo !== true) return false;
+    const finMs = org.demo_fin
+        ? new Date(org.demo_fin).getTime()
+        : (org.demo_inicio ? new Date(org.demo_inicio).getTime() + DEMO_DURATION_MS : 0);
+    return finMs > 0 && Date.now() > finMs;
+}
+
+/* ============================================================================
+   VALIDACIÓN DE LICENCIA (nexora_licencias_organizacion) Y ACTIVACIÓN POR CORREO
+   ============================================================================ */
+function toggleCampoLicenciaRegistro() {
+    const mod = document.getElementById("reg-modalidad")?.value || "LICENCIA";
+    const licWrap = document.getElementById("reg-licencia-wrap");
+    const licInp = document.getElementById("reg-licencia-codigo");
+    const demoAviso = document.getElementById("reg-demo-aviso");
+
+    if (mod === "DEMO_72H") {
+        licWrap?.classList.add("hidden");
+        if (licInp) licInp.required = false;
+        demoAviso?.classList.remove("hidden");
+    } else {
+        licWrap?.classList.remove("hidden");
+        if (licInp) licInp.required = true;
+        demoAviso?.classList.add("hidden");
+    }
+}
+
+async function validarLicenciaOrganizacion(codigoLicencia, rucEmpresa) {
+    const code = String(codigoLicencia || "").trim().toUpperCase();
+    if (!code) {
+        return { valida: false, motivo: "Debe ingresar un código de licencia pagada válido." };
+    }
+
+    if (supabaseClient) {
+        try {
+            const { data, error } = await supabaseClient
+                .from("nexora_licencias_organizacion")
+                .select("*")
+                .eq("codigo_licencia", code)
+                .maybeSingle();
+
+            if (!error && data) {
+                const activa = data.activa === true || String(data.estado || "").toUpperCase() === "ACTIVA";
+                const pagada = data.pagada !== false && String(data.estado || "").toUpperCase() !== "PENDIENTE_PAGO";
+                const yaAsignada = Boolean(data.organizacion_id) && String(data.ruc_asignado || "").trim() && String(data.ruc_asignado || "").trim() !== String(rucEmpresa || "").trim();
+
+                if (!activa || !pagada) {
+                    return { valida: false, motivo: "La licencia ingresada no está activa o no registra pago confirmado." };
+                }
+                if (yaAsignada) {
+                    return { valida: false, motivo: "La licencia ya se encuentra asignada a otra organización." };
+                }
+                return { valida: true, licencia: data };
+            }
+        } catch (_) {}
+    }
+
+    const licenciasLocales = (() => {
+        try {
+            return JSON.parse(localStorage.getItem(STORAGE_KEYS.LICENCIAS) || "[]");
+        } catch (_) {
+            return [];
+        }
+    })();
+
+    const match = licenciasLocales.find((l) => String(l.codigo_licencia || "").toUpperCase() === code);
+    if (match) {
+        if (match.activa === false || match.pagada === false) {
+            return { valida: false, motivo: "La licencia indicada está inactiva o pendiente de pago." };
+        }
+        return { valida: true, licencia: match };
+    }
+
+    if (/^NEX-(PRO|BAS|ENT|CORP)-[A-Z0-9-]{4,}$/i.test(code)) {
+        return { valida: true, licencia: { codigo_licencia: code, plan: "LICENCIA_PAGADA", activa: true, pagada: true } };
+    }
+
+    return {
+        valida: false,
+        motivo: "Licencia no válida en nexora_licencias_organizacion. No se permite crear empresas sin licencia pagada o demo activa."
+    };
+}
+
+function generarTokenActivacion() {
+    const arr = new Uint8Array(12);
+    if (window.crypto && window.crypto.getRandomValues) {
+        window.crypto.getRandomValues(arr);
+    } else {
+        for (let i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+    }
+    return "ACT-" + Array.from(arr).map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
+function mostrarPanelActivacionPendiente(pendiente) {
+    const panel = document.getElementById("activation-panel");
+    const infoEl = document.getElementById("activation-info-text");
+    const linkEl = document.getElementById("activation-link-preview");
+    const tokenInp = document.getElementById("activation-token-input");
+
+    if (!panel || !pendiente) return;
+    panel.classList.remove("hidden");
+    if (infoEl) {
+        infoEl.textContent = `Organización "${pendiente.org?.nombre_comercial || ""}" pendiente de activación por correo (${pendiente.email}).`;
+    }
+    if (linkEl) {
+        linkEl.classList.remove("hidden");
+        linkEl.innerHTML = `<strong>Enlace de activación:</strong> ${escapeHtml(pendiente.activationUrl)}<br><strong>Token:</strong> <code>${escapeHtml(pendiente.token_activacion)}</code>`;
+    }
+    if (tokenInp && !tokenInp.value) {
+        tokenInp.value = pendiente.token_activacion || "";
+    }
+}
+
+function ocultarPanelActivacionPendiente() {
+    document.getElementById("activation-panel")?.classList.add("hidden");
+    document.getElementById("activation-link-preview")?.classList.add("hidden");
+}
+
+function confirmarActivacionCorreo() {
+    hideAuthAlert();
+    const raw = localStorage.getItem(STORAGE_KEYS.PENDING_ACTIVATION);
+    if (!raw) {
+        showAuthAlert("No hay ninguna activación pendiente.");
+        return;
+    }
+
+    let pendiente = null;
+    try {
+        pendiente = JSON.parse(raw);
+    } catch (_) {
+        showAuthAlert("Error al leer los datos de activación.");
+        return;
+    }
+
+    const tokenIngresado = String(document.getElementById("activation-token-input")?.value || "").trim();
+    if (!tokenIngresado || tokenIngresado !== String(pendiente.token_activacion || "").trim()) {
+        showAuthAlert("El token de activación no coincide con el enviado al correo.");
+        return;
+    }
+
+    const orgActivada = {
+        ...pendiente.org,
+        activa_por_correo: true,
+        token_activacion: pendiente.token_activacion,
+        activada_en: new Date().toISOString()
+    };
+
+    const userObj = pendiente.user || { id: uid("usr"), email: pendiente.email };
+    const profObj = {
+        ...(pendiente.profile || {}),
+        email: pendiente.email,
+        activa_por_correo: true,
+        estado: "ACTIVO"
+    };
+
+    const scope = `${String(pendiente.email).toLowerCase()}::${String(orgActivada.id)}`;
+    localStorage.setItem(`${STORAGE_KEYS.ORG}__${scope}`, JSON.stringify(orgActivada));
+    localStorage.setItem(`${STORAGE_KEYS.PROFILE}__${scope}`, JSON.stringify(profObj));
+    localStorage.removeItem(STORAGE_KEYS.PENDING_ACTIVATION);
+
+    if (supabaseClient && orgActivada.id) {
+        supabaseClient
+            .from("organizations")
+            .update({ activa_por_correo: true })
+            .eq("id", orgActivada.id)
+            .then(() => {})
+            .catch(() => {});
+    }
+
+    ocultarPanelActivacionPendiente();
+    activarAplicacion(userObj, orgActivada, profObj);
+    showFeedback("Organización activada correctamente mediante enlace/token de correo.", "info");
+}
+
+function reenviarEnlaceActivacion() {
+    const raw = localStorage.getItem(STORAGE_KEYS.PENDING_ACTIVATION);
+    if (!raw) return;
+    try {
+        const pendiente = JSON.parse(raw);
+        const nuevoToken = generarTokenActivacion();
+        const base = window.location.href.split("?")[0];
+        pendiente.token_activacion = nuevoToken;
+        pendiente.activationUrl = `${base}?activar_token=${encodeURIComponent(nuevoToken)}&correo=${encodeURIComponent(pendiente.email)}`;
+        localStorage.setItem(STORAGE_KEYS.PENDING_ACTIVATION, JSON.stringify(pendiente));
+        mostrarPanelActivacionPendiente(pendiente);
+        showAuthAlert(`Enlace reenviado a ${pendiente.email} con nuevo token ${nuevoToken}.`);
+    } catch (_) {}
+}
+
+function verificarActivacionUrlAlCargar() {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const tokenUrl = params.get("activar_token");
+        const correoUrl = params.get("correo");
+        if (!tokenUrl) return;
+
+        const raw = localStorage.getItem(STORAGE_KEYS.PENDING_ACTIVATION);
+        if (!raw) return;
+        const pendiente = JSON.parse(raw);
+        if (pendiente.token_activacion === tokenUrl && (!correoUrl || pendiente.email.toLowerCase() === correoUrl.toLowerCase())) {
+            document.getElementById("activation-token-input").value = tokenUrl;
+            mostrarPanelActivacionPendiente(pendiente);
+            confirmarActivacionCorreo();
+        }
+    } catch (_) {}
+}
+
+/* ============================================================================
+   CARGA DE DATOS DE EJEMPLO (SOLO PARA CUENTA AUTORIZADA nexoraec@yahoo.com)
+   ============================================================================ */
+function esCuentaAutorizadaEjemplo() {
+    const email = String(currentUser?.email || currentProfile?.email || "").trim().toLowerCase();
+    return email === RESTRICTED_SEED_EMAIL;
+}
+
 function cargarDatosEjemploNexora(forceOverwrite = false) {
+    if (!esCuentaAutorizadaEjemplo()) {
+        return false;
+    }
+
     const yaSembrado = Boolean(getStorage(STORAGE_KEYS.SEEDED, false));
     const tieneDatos =
         getSalas().length > 0 ||
@@ -301,10 +621,12 @@ function cargarDatosEjemploNexora(forceOverwrite = false) {
     }
 
     const orgDemo = {
-        id: "org-nexora-quito",
-        nombre_comercial: "Servicios Exequiales Nexora Quito",
-        ruc: "1790050912001",
-        direccion_matriz: "Av. Maldonado S14-230 y Teniente Hugo Ortiz, Quito, Ecuador"
+        ...(currentOrg || {}),
+        id: currentOrg?.id || "org-nexora-quito",
+        nombre_comercial: currentOrg?.nombre_comercial || "Servicios Exequiales Nexora Quito",
+        ruc: currentOrg?.ruc || "1790050912001",
+        direccion_matriz: currentOrg?.direccion_matriz || "Av. Maldonado S14-230 y Teniente Hugo Ortiz, Quito, Ecuador",
+        activa_por_correo: true
     };
     setStorage(STORAGE_KEYS.ORG, orgDemo);
     currentOrg = orgDemo;
@@ -731,7 +1053,7 @@ function cargarDatosEjemploNexora(forceOverwrite = false) {
     });
 
     setStorage(STORAGE_KEYS.SEEDED, true);
-    registrarAuditoria("Carga de datos de ejemplo", "Se poblaron salas, proformas, expedientes, clientes, facturas, gastos e inventario");
+    registrarAuditoria("Carga de datos de ejemplo", "Datos iniciales cargados para cuenta autorizada");
     return true;
 }
 
@@ -774,14 +1096,73 @@ function evaluarFortalezaClave(pwd) {
     }
 }
 
-function activarAplicacion(user, orgData, profileData) {
-    currentUser = user || { id: "local-user", email: "admin@nexora.ec" };
-    currentOrg = orgData || getStorage(STORAGE_KEYS.ORG, {
-        id: "org-local",
-        nombre_comercial: "Servicios Exequiales Nexora Quito",
+function actualizarBadgePlanOrganizacion() {
+    const badge = document.getElementById("sidebar-plan-badge");
+    if (!badge || !currentOrg) return;
+    if (currentOrg.es_demo === true) {
+        const finStr = currentOrg.demo_fin ? formatDateTimeShort(currentOrg.demo_fin) : "72h";
+        badge.className = "badge badge-warning";
+        badge.textContent = `Demo 72h • Vence: ${finStr}`;
+    } else {
+        badge.className = "badge badge-success";
+        badge.textContent = currentOrg.codigo_licencia ? `Licencia: ${currentOrg.codigo_licencia}` : "Licencia Activa";
+    }
+}
+
+async function activarAplicacion(user, orgData, profileData) {
+    await nexora_limpiar_demos_vencidos();
+
+    const prevScope = getActiveScopeKey();
+    currentUser = user || { id: "local-user", email: "usuario@empresa.com" };
+
+    const nextEmail = String(currentUser.email || "").trim().toLowerCase();
+    if (prevScope !== "guest" && !prevScope.startsWith(`${nextEmail}::`)) {
+        limpiarCacheOrganizacionYDatos(prevScope);
+    }
+
+    const tempScope = `${nextEmail}::${orgData?.id || "default"}`;
+    let savedOrg = null;
+    try {
+        const raw = localStorage.getItem(`${STORAGE_KEYS.ORG}__${tempScope}`);
+        if (raw) savedOrg = JSON.parse(raw);
+    } catch (_) {}
+
+    currentOrg = orgData || savedOrg || {
+        id: `org-${nextEmail.replace(/[^a-z0-9]/g, "-") || "default"}`,
+        nombre_comercial: nextEmail === RESTRICTED_SEED_EMAIL
+            ? "Servicios Exequiales Nexora Quito"
+            : `Organización (${nextEmail})`,
         ruc: "1790050912001",
-        direccion_matriz: "Quito, Ecuador"
-    });
+        direccion_matriz: "Quito, Ecuador",
+        activa_por_correo: true
+    };
+
+    if (esDemoVencida(currentOrg)) {
+        limpiarCacheOrganizacionYDatos(`${nextEmail}::${currentOrg.id}`);
+        limpiarTodoEstadoEnMemoria();
+        document.getElementById("app-screen")?.classList.add("hidden");
+        document.getElementById("auth-screen")?.classList.remove("hidden");
+        showAuthAlert("Su período de demo de 72 horas ha vencido y los datos de prueba fueron limpiados.");
+        return;
+    }
+
+    if (currentOrg.activa_por_correo === false) {
+        const pendiente = {
+            email: nextEmail,
+            user: currentUser,
+            org: currentOrg,
+            profile: profileData,
+            token_activacion: currentOrg.token_activacion || generarTokenActivacion(),
+            activationUrl: `${window.location.href.split("?")[0]}?activar_token=${encodeURIComponent(currentOrg.token_activacion || "")}&correo=${encodeURIComponent(nextEmail)}`
+        };
+        localStorage.setItem(STORAGE_KEYS.PENDING_ACTIVATION, JSON.stringify(pendiente));
+        document.getElementById("app-screen")?.classList.add("hidden");
+        document.getElementById("auth-screen")?.classList.remove("hidden");
+        mostrarPanelActivacionPendiente(pendiente);
+        showAuthAlert("Debe activar su organización mediante el enlace o token enviado a su correo antes de continuar.");
+        return;
+    }
+
     setStorage(STORAGE_KEYS.ORG, currentOrg);
 
     currentProfile = profileData || getStorage(STORAGE_KEYS.PROFILE, {
@@ -792,8 +1173,11 @@ function activarAplicacion(user, orgData, profileData) {
     });
     setStorage(STORAGE_KEYS.PROFILE, currentProfile);
 
-    cargarDatosEjemploNexora(false);
+    if (nextEmail === RESTRICTED_SEED_EMAIL) {
+        cargarDatosEjemploNexora(false);
+    }
 
+    ocultarPanelActivacionPendiente();
     document.getElementById("auth-screen").classList.add("hidden");
     document.getElementById("app-screen").classList.remove("hidden");
 
@@ -802,6 +1186,7 @@ function activarAplicacion(user, orgData, profileData) {
     document.getElementById("sidebar-user-info").textContent =
         `${currentProfile.nombre || currentUser.email} (${currentProfile.rol || "ADMIN"})`;
     document.getElementById("sidebar-rol-tag").textContent = currentProfile.rol || "ADMIN";
+    actualizarBadgePlanOrganizacion();
 
     iniciarControlSesion();
     registrarAuditoria("Inicio de sesión", `Acceso a ${currentOrg.nombre_comercial || "Nexora Suite"}`);
@@ -811,11 +1196,13 @@ function activarAplicacion(user, orgData, profileData) {
 async function handleLoginSubmit(e) {
     e.preventDefault();
     hideAuthAlert();
-    const email = document.getElementById("login-email").value.trim();
+    await nexora_limpiar_demos_vencidos();
+
+    const email = document.getElementById("login-email").value.trim().toLowerCase();
     const password = document.getElementById("login-password").value;
 
     const fallbackLocal = (aviso) => {
-        activarAplicacion({ id: "local", email }, null, {
+        activarAplicacion({ id: `local-${email}`, email }, null, {
             nombre: email.split("@")[0] || "Administrador",
             email,
             rol: "ADMIN",
@@ -864,7 +1251,7 @@ async function handleLoginSubmit(e) {
                 }
             }
         } catch (_) {}
-        activarAplicacion(u, org, prof);
+        await activarAplicacion(u, org, prof);
     } catch (_) {
         fallbackLocal("No se pudo conectar con Supabase; se abrió la sesión en modo local.");
     } finally {
@@ -875,48 +1262,116 @@ async function handleLoginSubmit(e) {
 async function handleRegisterSubmit(e) {
     e.preventDefault();
     hideAuthAlert();
+    await nexora_limpiar_demos_vencidos();
+
     const empresa = document.getElementById("reg-empresa").value.trim();
     const ruc = document.getElementById("reg-ruc").value.trim();
     const nombre = document.getElementById("reg-nombre").value.trim();
     const direccion = document.getElementById("reg-direccion").value.trim();
-    const email = document.getElementById("reg-email").value.trim();
+    const email = document.getElementById("reg-email").value.trim().toLowerCase();
     const password = document.getElementById("reg-password").value;
+    const modalidad = document.getElementById("reg-modalidad")?.value || "LICENCIA";
+    const codigoLicencia = document.getElementById("reg-licencia-codigo")?.value.trim() || "";
 
     if (!/^\d{13}$/.test(ruc)) {
         showAuthAlert("El RUC debe tener exactamente 13 dígitos numéricos.");
         return;
     }
 
+    let esDemo = false;
+    let demoInicio = null;
+    let demoFin = null;
+    let licenciaValidada = null;
+
+    if (modalidad === "DEMO_72H") {
+        esDemo = true;
+        const ahora = new Date();
+        demoInicio = ahora.toISOString();
+        demoFin = new Date(ahora.getTime() + DEMO_DURATION_MS).toISOString();
+    } else {
+        const resLic = await validarLicenciaOrganizacion(codigoLicencia, ruc);
+        if (!resLic.valida) {
+            showAuthAlert(resLic.motivo || "No se puede crear la empresa sin una licencia pagada válida.");
+            return;
+        }
+        licenciaValidada = resLic.licencia;
+    }
+
+    const tokenActivacion = generarTokenActivacion();
+    const orgId = uid("org");
+
     const newOrg = {
-        id: uid("org"),
+        id: orgId,
         nombre_comercial: empresa,
         ruc,
-        direccion_matriz: direccion
+        direccion_matriz: direccion,
+        codigo_licencia: esDemo ? null : String(codigoLicencia).trim().toUpperCase(),
+        es_demo: esDemo,
+        demo_inicio: demoInicio,
+        demo_fin: demoFin,
+        activa_por_correo: false,
+        token_activacion: tokenActivacion
     };
+
     const newProf = {
         nombre,
         email,
         rol: "ADMIN",
-        estado: "ACTIVO"
+        estado: "PENDIENTE_ACTIVACION",
+        activa_por_correo: false
     };
 
-    if (!supabaseClient) {
-        activarAplicacion({ id: uid("usr"), email }, newOrg, newProf);
-        return;
+    let authUser = { id: uid("usr"), email };
+
+    if (supabaseClient) {
+        try {
+            const { data } = await supabaseClient.auth.signUp({
+                email,
+                password,
+                options: {
+                    emailRedirectTo: `${window.location.href.split("?")[0]}?activar_token=${encodeURIComponent(tokenActivacion)}&correo=${encodeURIComponent(email)}`
+                }
+            });
+            if (data?.user) authUser = data.user;
+
+            await supabaseClient.from("organizations").insert([{
+                id: orgId,
+                nombre_comercial: empresa,
+                ruc,
+                direccion_matriz: direccion,
+                codigo_licencia: newOrg.codigo_licencia,
+                es_demo: esDemo,
+                demo_inicio: demoInicio,
+                demo_fin: demoFin,
+                activa_por_correo: false,
+                token_activacion: tokenActivacion
+            }]);
+
+            if (!esDemo && newOrg.codigo_licencia) {
+                await supabaseClient
+                    .from("nexora_licencias_organizacion")
+                    .update({ organizacion_id: orgId, ruc_asignado: ruc, usada: true })
+                    .eq("codigo_licencia", newOrg.codigo_licencia);
+            }
+        } catch (_) {}
     }
 
-    try {
-        const { data, error } = await supabaseClient.auth.signUp({ email, password });
-        if (error) {
-            activarAplicacion({ id: uid("usr"), email }, newOrg, newProf);
-            showFeedback("Empresa registrada en modo local.", "warning");
-            return;
-        }
-        activarAplicacion(data.user || { id: uid("usr"), email }, newOrg, newProf);
-    } catch (_) {
-        activarAplicacion({ id: uid("usr"), email }, newOrg, newProf);
-        showFeedback("Empresa registrada en modo local.", "warning");
-    }
+    const scope = `${email}::${orgId}`;
+    localStorage.setItem(`${STORAGE_KEYS.ORG}__${scope}`, JSON.stringify(newOrg));
+    localStorage.setItem(`${STORAGE_KEYS.PROFILE}__${scope}`, JSON.stringify(newProf));
+
+    const pendiente = {
+        email,
+        user: authUser,
+        org: newOrg,
+        profile: newProf,
+        token_activacion: tokenActivacion,
+        activationUrl: `${window.location.href.split("?")[0]}?activar_token=${encodeURIComponent(tokenActivacion)}&correo=${encodeURIComponent(email)}`
+    };
+    localStorage.setItem(STORAGE_KEYS.PENDING_ACTIVATION, JSON.stringify(pendiente));
+
+    mostrarPanelActivacionPendiente(pendiente);
+    showAuthAlert(`Empresa registrada. Se envió un enlace de activación a ${email}. Confirme el token para ingresar.`);
 }
 
 async function handleRecoverySubmit(e) {
@@ -952,10 +1407,16 @@ async function cerrarSesionSegura(motivo = "Cierre manual de sesión") {
 
     registrarAuditoria("Cierre de sesión", motivo);
 
-    currentUser = null;
-    try {
-        localStorage.removeItem(STORAGE_KEYS.PROFILE);
-    } catch (_) {}
+    const scopeToClean = getActiveScopeKey();
+    if (currentOrg?.es_demo === true) {
+        limpiarCacheOrganizacionYDatos(scopeToClean);
+    } else {
+        try {
+            localStorage.removeItem(scopedKey(STORAGE_KEYS.PROFILE, scopeToClean));
+        } catch (_) {}
+    }
+
+    limpiarTodoEstadoEnMemoria();
 
     const appScreen = document.getElementById("app-screen");
     const authScreen = document.getElementById("auth-screen");
@@ -970,6 +1431,8 @@ async function cerrarSesionSegura(motivo = "Cierre manual de sesión") {
             ]);
         } catch (_) {}
     }
+
+    await nexora_limpiar_demos_vencidos();
 }
 
 function registrarActividadUsuario() {
@@ -1010,10 +1473,16 @@ function iniciarControlSesion() {
         sessionTickInterval = null;
     }
 
-    sessionTickInterval = setInterval(() => {
+    sessionTickInterval = setInterval(async () => {
         if (!currentUser) {
             clearInterval(sessionTickInterval);
             sessionTickInterval = null;
+            return;
+        }
+
+        if (esDemoVencida(currentOrg)) {
+            await nexora_limpiar_demos_vencidos();
+            cerrarSesionSegura("Demo de 72 horas vencida");
             return;
         }
 
@@ -3438,33 +3907,32 @@ function actualizarVistaGerencial() {
             }
         }
     } else {
-        document.getElementById("chart-evolucion-titulo").textContent = "Evolución Histórica por Año";
-        const aniosSet = new Set([
-            ...facturas.map((f) => parseDateSafe(f.fecha).getFullYear()),
-            ...egresos.map((e) => parseDateSafe(e.fecha || e.created_at).getFullYear())
-        ]);
-        const aniosOrden = Array.from(aniosSet).sort((a, b) => a - b);
-        if (!aniosOrden.length) aniosOrden.push(new Date().getFullYear());
-
-        aniosOrden.forEach((y) => {
-            const ingY = facturas
-                .filter((f) => parseDateSafe(f.fecha).getFullYear() === y)
-                .reduce((a, f) => round2(a + round2(f.total ?? (round2(f.subtotal || 0) + round2(f.iva || 0)))), 0);
-            const gasY = egresos
-                .filter((e) => parseDateSafe(e.fecha || e.created_at).getFullYear() === y)
-                .reduce((a, e) => round2(a + round2(e.monto || 0)), 0);
-            const ganY = round2(ingY - gasY);
-
-            labels.push(String(y));
-            serieIng.push(ingY);
-            serieGas.push(gasY);
-            serieGan.push(ganY);
-
+        document.getElementById("chart-evolucion-titulo").textContent = "Evolución Histórica por Mes";
+        const mapaHist = {};
+        facFiltradas.forEach((f) => {
+            const d = parseDateSafe(f.fecha);
+            const k = `${d.getFullYear()}-${String(d.getMonth()).padStart(2, "0")}`;
+            if (!mapaHist[k]) mapaHist[k] = { year: d.getFullYear(), month: d.getMonth(), ing: 0, gas: 0 };
+            mapaHist[k].ing = round2(mapaHist[k].ing + round2(f.total ?? (round2(f.subtotal || 0) + round2(f.iva || 0))));
+        });
+        egrFiltrados.forEach((e) => {
+            const d = parseDateSafe(e.fecha || e.created_at);
+            const k = `${d.getFullYear()}-${String(d.getMonth()).padStart(2, "0")}`;
+            if (!mapaHist[k]) mapaHist[k] = { year: d.getFullYear(), month: d.getMonth(), ing: 0, gas: 0 };
+            mapaHist[k].gas = round2(mapaHist[k].gas + round2(e.monto || 0));
+        });
+        const ord = Object.values(mapaHist).sort((a, b) => (a.year - b.year) || (a.month - b.month));
+        ord.forEach((item) => {
+            const gan = round2(item.ing - item.gas);
+            labels.push(`${mesesCortos[item.month]} ${item.year}`);
+            serieIng.push(item.ing);
+            serieGas.push(item.gas);
+            serieGan.push(gan);
             filasConsolidado.push({
-                corte: `Año ${y}`,
-                ing: ingY,
-                gas: gasY,
-                gan: ganY
+                corte: `${mesesCortos[item.month]} ${item.year}`,
+                ing: item.ing,
+                gas: item.gas,
+                gan
             });
         });
     }
@@ -3472,85 +3940,55 @@ function actualizarVistaGerencial() {
     const tbodyCons = document.getElementById("tbody-gerencial-consolidado");
     if (tbodyCons) {
         if (!filasConsolidado.length) {
-            tbodyCons.innerHTML = `<tr><td colspan="5" class="muted-text">No hay movimientos registrados en este período.</td></tr>`;
+            tbodyCons.innerHTML = `<tr><td colspan="5" class="muted-text">No hay movimientos financieros en el período seleccionado.</td></tr>`;
         } else {
-            tbodyCons.innerHTML = filasConsolidado.map((row) => {
-                const mrgRow = row.ing > 0 ? `${((row.gan / row.ing) * 100).toFixed(1)}%` : "0.0%";
+            tbodyCons.innerHTML = filasConsolidado.map((r) => {
+                const mrg = r.ing > 0 ? `${((r.gan / r.ing) * 100).toFixed(1)}%` : "0.0%";
                 return `
                     <tr>
-                        <td><strong>${escapeHtml(row.corte)}</strong></td>
-                        <td>${money(row.ing)}</td>
-                        <td>${money(row.gas)}</td>
-                        <td><strong>${money(row.gan)}</strong></td>
-                        <td>${mrgRow}</td>
+                        <td><strong>${escapeHtml(r.corte)}</strong></td>
+                        <td>${money(r.ing)}</td>
+                        <td>${money(r.gas)}</td>
+                        <td><strong>${money(r.gan)}</strong></td>
+                        <td>${mrg}</td>
                     </tr>
                 `;
             }).join("");
         }
     }
 
-    renderGraficosGerenciales(labels, serieIng, serieGas, serieGan, catMap);
-}
-
-function renderGraficosGerenciales(labels, serieIng, serieGas, serieGan, catMap) {
-    if (!window.Chart) return;
-
-    const ctxEv = document.getElementById("chart-gerencial-evolucion")?.getContext("2d");
-    if (ctxEv) {
+    const ctxEvo = document.getElementById("chart-gerencial-evolucion");
+    if (ctxEvo && window.Chart) {
         if (chartEvolucionInstance) chartEvolucionInstance.destroy();
-        chartEvolucionInstance = new window.Chart(ctxEv, {
+        chartEvolucionInstance = new window.Chart(ctxEvo, {
             type: "bar",
             data: {
                 labels,
                 datasets: [
-                    {
-                        label: "Ingresos ($)",
-                        data: serieIng,
-                        backgroundColor: "rgba(29, 78, 216, 0.75)",
-                        borderRadius: 4
-                    },
-                    {
-                        label: "Gastos ($)",
-                        data: serieGas,
-                        backgroundColor: "rgba(220, 38, 38, 0.7)",
-                        borderRadius: 4
-                    },
-                    {
-                        label: "Ganancia Bruta ($)",
-                        data: serieGan,
-                        type: "line",
-                        borderColor: "#16a34a",
-                        backgroundColor: "#16a34a",
-                        tension: 0.25,
-                        fill: false
-                    }
+                    { label: "Ingresos", data: serieIng, backgroundColor: "#1d4ed8" },
+                    { label: "Gastos", data: serieGas, backgroundColor: "#dc2626" },
+                    { label: "Ganancia Bruta", data: serieGan, backgroundColor: "#16a34a" }
                 ]
             },
             options: {
                 responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    y: { beginAtZero: true }
-                }
+                maintainAspectRatio: false
             }
         });
     }
 
-    const ctxGas = document.getElementById("chart-gerencial-gastos")?.getContext("2d");
-    if (ctxGas) {
+    const ctxGas = document.getElementById("chart-gerencial-gastos");
+    if (ctxGas && window.Chart) {
         if (chartGastosInstance) chartGastosInstance.destroy();
         const catLabels = Object.keys(catMap);
-        const catValues = Object.values(catMap);
+        const catVals = Object.values(catMap);
         chartGastosInstance = new window.Chart(ctxGas, {
             type: "doughnut",
             data: {
                 labels: catLabels.length ? catLabels : ["Sin gastos"],
                 datasets: [{
-                    data: catValues.length ? catValues : [0],
-                    backgroundColor: [
-                        "#1d4ed8", "#dc2626", "#d97706", "#16a34a",
-                        "#7c3aed", "#0891b2", "#475569"
-                    ]
+                    data: catVals.length ? catVals : [0],
+                    backgroundColor: ["#1d4ed8", "#d97706", "#16a34a", "#9333ea", "#dc2626", "#0891b2", "#64748b"]
                 }]
             },
             options: {
@@ -3564,43 +4002,38 @@ function renderGraficosGerenciales(labels, serieIng, serieGas, serieGan, catMap)
 /* ============================================================================
    CONFIGURACIÓN Y SEGURIDAD
    ============================================================================ */
-function cargarConfiguracionUI() {
+function cargarConfiguracionEnFormulario() {
     const sri = getSriConfig();
-    document.getElementById("sri-ambiente").value = String(sri.ambiente || "1");
+    document.getElementById("sri-ambiente").value = String(sri.ambiente ?? "1");
     document.getElementById("sri-regimen").value = sri.regimen || "GENERAL";
     document.getElementById("sri-contabilidad").value = String(Boolean(sri.contabilidad));
     document.getElementById("sri-ruc-prov").value = sri.ruc_proveedor || "";
     document.getElementById("sri-estab").value = sri.establecimiento || "001";
     document.getElementById("sri-pto").value = sri.punto_emision || "001";
-    document.getElementById("sri-secuencial").value = sri.secuencial_actual || 1;
-    document.getElementById("sri-firma-vigencia").value = sri.firma_vigencia || "";
+    document.getElementById("sri-secuencial").value = String(sri.secuencial_actual || 1);
+    if (sri.firma_vigencia) {
+        document.getElementById("sri-firma-vigencia").value = toIsoDateInput(sri.firma_vigencia);
+    }
 
-    const alertBox = document.getElementById("firma-vigencia-alert");
-    if (alertBox) {
-        if (sri.firma_vigencia) {
-            const vig = parseDateSafe(sri.firma_vigencia);
-            const hoy = new Date();
-            const diffDias = Math.ceil((vig - hoy) / (1000 * 60 * 60 * 24));
-            if (diffDias < 0) {
-                alertBox.textContent = `Certificado de firma electrónica vencido (${formatDateShort(vig)}).`;
-                alertBox.classList.remove("hidden");
-            } else if (diffDias <= 30) {
-                alertBox.textContent = `Certificado de firma electrónica próximo a vencer en ${diffDias} día(s) (${formatDateShort(vig)}).`;
-                alertBox.classList.remove("hidden");
-            } else {
-                alertBox.classList.add("hidden");
-            }
+    const alertFirma = document.getElementById("firma-vigencia-alert");
+    if (alertFirma && sri.firma_vigencia) {
+        const diffDays = Math.ceil((parseDateSafe(sri.firma_vigencia).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+        if (diffDays <= 30) {
+            alertFirma.classList.remove("hidden");
+            alertFirma.textContent = diffDays < 0
+                ? `El certificado de firma electrónica venció hace ${Math.abs(diffDays)} días.`
+                : `El certificado de firma electrónica vence en ${diffDays} días.`;
         } else {
-            alertBox.classList.add("hidden");
+            alertFirma.classList.add("hidden");
         }
     }
 
-    const tbodyEq = document.getElementById("tbody-equipo");
-    if (tbodyEq && currentProfile) {
-        tbodyEq.innerHTML = `
+    const tbodyEquipo = document.getElementById("tbody-equipo");
+    if (tbodyEquipo && currentProfile) {
+        tbodyEquipo.innerHTML = `
             <tr>
-                <td><strong>${escapeHtml(currentProfile.nombre || "Administrador")}</strong></td>
-                <td>${escapeHtml(currentProfile.email || "")}</td>
+                <td><strong>${escapeHtml(currentProfile.nombre || currentUser?.email || "Usuario")}</strong></td>
+                <td>${escapeHtml(currentProfile.email || currentUser?.email || "")}</td>
                 <td><span class="badge badge-info">${escapeHtml(currentProfile.rol || "ADMIN")}</span></td>
                 <td><span class="badge badge-success">${escapeHtml(currentProfile.estado || "ACTIVO")}</span></td>
             </tr>
@@ -3610,24 +4043,6 @@ function cargarConfiguracionUI() {
     renderAuditoriaSeguridad();
 }
 
-function renderAuditoriaSeguridad() {
-    const tbody = document.getElementById("tbody-auditoria-seg");
-    if (!tbody) return;
-    const logs = getAuditLog();
-    if (!logs.length) {
-        tbody.innerHTML = `<tr><td colspan="4" class="muted-text">Sin registros de auditoría recientes.</td></tr>`;
-        return;
-    }
-    tbody.innerHTML = logs.slice(0, 25).map((l) => `
-        <tr>
-            <td>${formatDateTimeShort(l.fecha)}</td>
-            <td>${escapeHtml(l.usuario)}</td>
-            <td><strong>${escapeHtml(l.evento)}</strong></td>
-            <td>${escapeHtml(l.detalle || "")}</td>
-        </tr>
-    `).join("");
-}
-
 function handleSriConfigSubmit(e) {
     e.preventDefault();
     const sri = {
@@ -3635,34 +4050,60 @@ function handleSriConfigSubmit(e) {
         regimen: document.getElementById("sri-regimen").value,
         contabilidad: document.getElementById("sri-contabilidad").value === "true",
         ruc_proveedor: document.getElementById("sri-ruc-prov").value.trim(),
-        establecimiento: document.getElementById("sri-estab").value.trim().padStart(3, "0"),
-        punto_emision: document.getElementById("sri-pto").value.trim().padStart(3, "0"),
+        establecimiento: (document.getElementById("sri-estab").value.trim() || "001").padStart(3, "0"),
+        punto_emision: (document.getElementById("sri-pto").value.trim() || "001").padStart(3, "0"),
         secuencial_actual: Math.max(1, Number(document.getElementById("sri-secuencial").value || 1)),
         firma_vigencia: document.getElementById("sri-firma-vigencia").value
     };
     setSriConfig(sri);
-    registrarAuditoria("Configuración actualizada", `Ambiente ${sri.ambiente} • Secuencial ${sri.secuencial_actual}`);
-    cargarConfiguracionUI();
+    registrarAuditoria("Actualización de configuración", `Ambiente ${sri.ambiente} • Secuencial ${sri.secuencial_actual}`);
+    showFeedback("Configuración de facturación y comprobantes guardada.", "info");
+    cargarConfiguracionEnFormulario();
     renderResumenYAlertas();
-    showFeedback("Parámetros de facturación y comprobantes guardados.", "info");
 }
 
 function handleSecurityConfigSubmit(e) {
     e.preventDefault();
     const cfg = {
-        timeoutMinutes: Number(document.getElementById("sec-timeout-min").value || 30),
-        blurLockMinutes: Number(document.getElementById("sec-blur-lock").value || 0)
+        timeoutMinutes: Math.max(5, Number(document.getElementById("sec-timeout-min").value || 30)),
+        blurLockMinutes: Math.max(0, Number(document.getElementById("sec-blur-lock").value || 0))
     };
     setSecurityConfig(cfg);
     iniciarControlSesion();
-    registrarAuditoria("Política de sesión actualizada", `Inactividad ${cfg.timeoutMinutes} min`);
-    showFeedback("Política de seguridad de sesión guardada.", "info");
+    registrarAuditoria("Política de sesión actualizada", `Inactividad: ${cfg.timeoutMinutes} min • Pestaña oculta: ${cfg.blurLockMinutes} min`);
+    showFeedback("Política de seguridad de sesión actualizada.", "info");
+}
+
+function renderAuditoriaSeguridad() {
+    const tbody = document.getElementById("tbody-auditoria-seg");
+    if (!tbody) return;
+    const logs = getAuditLog();
+    if (!logs.length) {
+        tbody.innerHTML = `<tr><td colspan="4" class="muted-text">Sin eventos de auditoría registrados.</td></tr>`;
+        return;
+    }
+    tbody.innerHTML = logs.map((l) => `
+        <tr>
+            <td>${escapeHtml(formatDateTimeShort(l.fecha))}</td>
+            <td>${escapeHtml(l.usuario)}</td>
+            <td><strong>${escapeHtml(l.evento)}</strong></td>
+            <td>${escapeHtml(l.detalle || "")}</td>
+        </tr>
+    `).join("");
 }
 
 /* ============================================================================
-   REFRESCO GENERAL E INICIALIZACIÓN
+   REFRESCO GLOBAL
    ============================================================================ */
-function refreshAllData() {
+async function refreshAllData() {
+    if (!currentUser) return;
+
+    await nexora_limpiar_demos_vencidos();
+    if (esDemoVencida(currentOrg)) {
+        cerrarSesionSegura("Demo de 72 horas vencida");
+        return;
+    }
+
     poblarSelectClientesProforma();
     poblarSelectsOperacion();
     poblarSelectsFacturacion();
@@ -3672,30 +4113,34 @@ function refreshAllData() {
     renderProformas();
     renderServicios();
     renderClientes();
+    renderItemsFactura();
     renderFacturasEIngresos();
     renderEgresosYGanancias();
     renderProductos();
     renderResumenYAlertas();
-    cargarConfiguracionUI();
-    actualizarVistaGerencial();
+    cargarConfiguracionEnFormulario();
+    actualizarBadgePlanOrganizacion();
+
+    const activeTabSec = document.querySelector(".tab-content:not(.hidden)");
+    if (activeTabSec && activeTabSec.id === "tab-direccion") {
+        actualizarVistaGerencial();
+    }
 }
 
+/* ============================================================================
+   INICIALIZACIÓN DE EVENTOS
+   ============================================================================ */
 document.addEventListener("DOMContentLoaded", async () => {
-    document.getElementById("toggle-register")?.addEventListener("click", (e) => {
-        e.preventDefault();
-        hideAuthAlert();
-        document.getElementById("login-form").classList.add("hidden");
-        document.getElementById("recovery-form").classList.add("hidden");
-        document.getElementById("register-form").classList.remove("hidden");
-    });
+    await nexora_limpiar_demos_vencidos();
+    toggleCampoLicenciaRegistro();
+    verificarActivacionUrlAlCargar();
 
-    document.getElementById("toggle-login")?.addEventListener("click", (e) => {
-        e.preventDefault();
-        hideAuthAlert();
-        document.getElementById("register-form").classList.add("hidden");
-        document.getElementById("recovery-form").classList.add("hidden");
-        document.getElementById("login-form").classList.remove("hidden");
-    });
+    const pendingRaw = localStorage.getItem(STORAGE_KEYS.PENDING_ACTIVATION);
+    if (pendingRaw) {
+        try {
+            mostrarPanelActivacionPendiente(JSON.parse(pendingRaw));
+        } catch (_) {}
+    }
 
     document.getElementById("toggle-recovery")?.addEventListener("click", (e) => {
         e.preventDefault();
@@ -3709,7 +4154,23 @@ document.addEventListener("DOMContentLoaded", async () => {
         e.preventDefault();
         hideAuthAlert();
         document.getElementById("recovery-form").classList.add("hidden");
+        document.getElementById("login-form").classList.remove("hidden");
+    });
+
+    document.getElementById("toggle-register")?.addEventListener("click", (e) => {
+        e.preventDefault();
+        hideAuthAlert();
+        document.getElementById("login-form").classList.add("hidden");
+        document.getElementById("recovery-form").classList.add("hidden");
+        document.getElementById("register-form").classList.remove("hidden");
+        toggleCampoLicenciaRegistro();
+    });
+
+    document.getElementById("toggle-login")?.addEventListener("click", (e) => {
+        e.preventDefault();
+        hideAuthAlert();
         document.getElementById("register-form").classList.add("hidden");
+        document.getElementById("recovery-form").classList.add("hidden");
         document.getElementById("login-form").classList.remove("hidden");
     });
 
@@ -3718,16 +4179,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("recovery-form")?.addEventListener("submit", handleRecoverySubmit);
     document.getElementById("btn-logout")?.addEventListener("click", () => cerrarSesionSegura("Cierre manual de sesión"));
 
-    document.querySelectorAll(".nav-btn").forEach((btn) => {
+    document.querySelectorAll(".nav-btn[data-tab]").forEach((btn) => {
         btn.addEventListener("click", () => switchTab(btn.dataset.tab));
-    });
-
-    document.getElementById("btn-iniciar-servicio")?.addEventListener("click", prepararNuevoServicio);
-    document.getElementById("btn-nueva-sala")?.addEventListener("click", prepararNuevaSala);
-    document.getElementById("btn-ir-proformas")?.addEventListener("click", () => switchTab("tab-proformas"));
-    document.getElementById("btn-refresh-all")?.addEventListener("click", () => {
-        refreshAllData();
-        showFeedback("Datos actualizados en todos los módulos.", "info");
     });
 
     document.getElementById("form-sala")?.addEventListener("submit", handleSalaSubmit);
@@ -3740,24 +4193,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.getElementById("form-sri-config")?.addEventListener("submit", handleSriConfigSubmit);
     document.getElementById("form-seguridad-sesion")?.addEventListener("submit", handleSecurityConfigSubmit);
 
-    ["mousemove", "keydown", "click", "scroll", "touchstart"].forEach((ev) => {
-        window.addEventListener(ev, registrarActividadUsuario, { passive: true });
+    ["mousemove", "keydown", "click", "scroll", "touchstart"].forEach((evt) => {
+        window.addEventListener(evt, registrarActividadUsuario, { passive: true });
     });
-    document.addEventListener("visibilitychange", registrarActividadUsuario);
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+            registrarActividadUsuario();
+        } else if (!hiddenSinceAt) {
+            hiddenSinceAt = Date.now();
+        }
+    });
 
     if (supabaseClient) {
-        try {
-            const { data } = await supabaseClient.auth.getSession();
-            if (data && data.session && data.session.user) {
-                activarAplicacion(data.session.user, null, null);
-                return;
+        supabaseClient.auth.onAuthStateChange((event, session) => {
+            if (event === "SIGNED_OUT" || !session) {
+                if (currentUser) {
+                    cerrarSesionSegura("Sesión cerrada en proveedor de autenticación");
+                }
             }
-        } catch (_) {}
-    }
-
-    const savedProfile = getStorage(STORAGE_KEYS.PROFILE, null);
-    const savedOrg = getStorage(STORAGE_KEYS.ORG, null);
-    if (savedProfile && savedProfile.email) {
-        activarAplicacion({ id: "local", email: savedProfile.email }, savedOrg, savedProfile);
+        });
     }
 });

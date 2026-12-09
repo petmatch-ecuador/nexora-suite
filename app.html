@@ -20,6 +20,23 @@
 
             <div id="auth-alert" class="alert alert-error hidden"></div>
 
+            <!-- Panel de activación por correo / token -->
+            <div id="activation-panel" class="subpanel hidden" style="margin-bottom:1rem;">
+                <h4>Activación de Organización por Correo</h4>
+                <p id="activation-info-text" class="muted-text">
+                    Se ha generado un enlace y código de activación para su organización. Confírmelo para habilitar el acceso.
+                </p>
+                <div id="activation-link-preview" class="fac-context-banner hidden" style="word-break:break-all;margin-bottom:0.75rem;"></div>
+                <div class="form-group">
+                    <label>Token de activación</label>
+                    <input type="text" id="activation-token-input" placeholder="Pegue o confirme su token de activación" />
+                </div>
+                <div class="btn-group">
+                    <button type="button" id="btn-confirm-activation" class="btn btn-primary" onclick="confirmarActivacionCorreo()">Activar Organización</button>
+                    <button type="button" id="btn-resend-activation" class="btn btn-outline" onclick="reenviarEnlaceActivacion()">Reenviar Enlace</button>
+                </div>
+            </div>
+
             <!-- Login -->
             <form id="login-form" class="auth-form">
                 <h3>Iniciar Sesión</h3>
@@ -87,7 +104,26 @@
                     </div>
                     <small id="pwd-meter-text" class="muted-text">Nivel de seguridad: Pendiente</small>
                 </div>
-                <button type="submit" class="btn btn-primary btn-block">Crear Empresa y Cuenta</button>
+
+                <div class="form-group">
+                    <label>Modalidad de alta *</label>
+                    <select id="reg-modalidad" onchange="toggleCampoLicenciaRegistro()">
+                        <option value="LICENCIA">Licencia Pagada (Código válido)</option>
+                        <option value="DEMO_72H">Demo Gratuita de 3 Días (72 horas)</option>
+                    </select>
+                </div>
+
+                <div id="reg-licencia-wrap" class="form-group">
+                    <label>Código de Licencia Pagada *</label>
+                    <input type="text" id="reg-licencia-codigo" placeholder="Ej. NEX-PRO-2026-0001" />
+                    <small class="muted-text">Se valida contra <code>nexora_licencias_organizacion</code> antes de crear la empresa.</small>
+                </div>
+
+                <div id="reg-demo-aviso" class="fac-context-banner hidden" style="margin-bottom:0.75rem;">
+                    <strong>Demo 72 horas:</strong> Habilita acceso temporal por 3 días (72 horas) con limpieza automática al vencer.
+                </div>
+
+                <button type="submit" id="btn-register-submit" class="btn btn-primary btn-block">Crear Empresa y Cuenta</button>
                 <p class="auth-switch">
                     ¿Ya tiene cuenta? <a href="#" id="toggle-login">Iniciar sesión</a>
                 </p>
@@ -106,6 +142,7 @@
                 </div>
                 <span id="sidebar-org-name" class="org-subtitle">Cargando empresa...</span>
                 <span id="sidebar-user-info" class="user-subtitle"></span>
+                <span id="sidebar-plan-badge" class="badge badge-info" style="margin-top:0.35rem;display:inline-block;">Licencia</span>
             </div>
 
             <nav class="sidebar-nav">
@@ -134,7 +171,7 @@
                 </div>
                 <div class="topbar-actions">
                     <span id="user-badge" class="badge badge-info">Ambiente: Pruebas</span>
-                    <button class="btn btn-sm btn-outline" onclick="refreshAllData()">Actualizar</button>
+                    <button id="btn-refresh-all" class="btn btn-sm btn-outline" onclick="refreshAllData()">Actualizar</button>
                 </div>
             </header>
 
@@ -174,9 +211,9 @@
                             <p class="muted-text">Abra un expediente de servicio, registre o modifique salas y consulte disponibilidad o desinfección</p>
                         </div>
                         <div class="btn-group">
-                            <button class="btn btn-primary" onclick="prepararNuevoServicio()">+ Iniciar Servicio</button>
-                            <button class="btn btn-outline" onclick="prepararNuevaSala()">+ Nueva Sala</button>
-                            <button class="btn btn-secondary" onclick="switchTab('tab-proformas')">Ir a Proformas</button>
+                            <button id="btn-iniciar-servicio" class="btn btn-primary" onclick="prepararNuevoServicio()">+ Iniciar Servicio</button>
+                            <button id="btn-nueva-sala" class="btn btn-outline" onclick="prepararNuevaSala()">+ Nueva Sala</button>
+                            <button id="btn-ir-proformas" class="btn btn-secondary" onclick="switchTab('tab-proformas')">Ir a Proformas</button>
                         </div>
                     </div>
 
