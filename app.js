@@ -1,18 +1,28 @@
 // ============================================================================
-// NEXORA SUITE - APP.JS COMPLETO
-// Flujo de compra por transferencia bancaria vía WhatsApp (Ecuador e Internacional),
-// registro de solicitud en Supabase, validación de licencia, creación de cuenta,
-// control de sesión aislada y navegación por pestañas.
+// NEXORA SUITE - APP.JS EJECUTIVO COMPLETO
+// Navegación limpia entre vistas con regreso a pantalla principal en cada módulo,
+// botones verdes de compra por WhatsApp en cada plan, demo de 72h, validación de
+// licencia por transferencia bancaria y autenticación aislada con Supabase.
 // ============================================================================
 
 const NEXORA_CONFIG = {
   APP_NAME: "Nexora Suite",
   SUPABASE_URL: "https://fmsjkibcczmjsxoodzae.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_JY2cBrl5RAp1dqbjgTC3SA_-DAKJknF",
-  WHATSAPP_NUMBER: "593999140028", // Formato internacional sin '+' ni espacios
-  REDIRECT_URL_AFTER_LOGIN: "", // Opcional: ej. "sistema.html" o "panel.html"
+  WHATSAPP_NUMBER: "593999140028", // Reemplaza por tu WhatsApp real sin '+' ni espacios
+  REDIRECT_URL_AFTER_LOGIN: "", // Opcional: ej. "sistema.html" si rediriges a otro archivo
   SESSION_STORAGE_KEY: "nexora_suite_active_session_v1",
+  DEMO_STORAGE_KEY: "nexora_suite_demo_session_v1",
   PENDING_LICENSE_KEY: "nexora_suite_pending_license_v1"
+};
+
+const VIEW_LABELS = {
+  "view-principal": "Pantalla Principal",
+  "view-login": "Iniciar sesión",
+  "view-demo": "Demo 72 Horas",
+  "view-comprar": "Comprar por WhatsApp",
+  "view-activar": "Activar Licencia",
+  "view-dashboard": "Panel Ejecutivo"
 };
 
 // ============================================================================
@@ -46,7 +56,58 @@ function createSupabaseInstance() {
 const supabase = createSupabaseInstance();
 
 // ============================================================================
-// UTILIDADES DE INTERFAZ, FORMATO Y VALIDACIÓN
+// NAVEGACIÓN ENTRE VISTAS Y REGRESO A PANTALLA PRINCIPAL
+// ============================================================================
+function navigateToView(viewId, options = {}) {
+  const targetView = document.getElementById(viewId) || document.getElementById("view-principal");
+  if (!targetView) return;
+
+  document.querySelectorAll(".view-section").forEach((section) => {
+    section.classList.remove("active");
+  });
+
+  targetView.classList.add("active");
+
+  const badge = document.getElementById("active-module-badge");
+  if (badge) {
+    badge.textContent = VIEW_LABELS[targetView.id] || "Nexora Suite";
+  }
+
+  if (options.planName) {
+    selectPlanInPurchaseForm(options.planName, options.priceUsd, options.validityDays);
+  }
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function selectPlanInPurchaseForm(planName, priceUsd = "", validityDays = "30") {
+  const selectEl = document.getElementById("plan-select");
+  if (!selectEl) return;
+
+  let found = false;
+  for (const option of selectEl.options) {
+    if (option.value.toLowerCase() === String(planName).toLowerCase()) {
+      selectEl.value = option.value;
+      found = true;
+      break;
+    }
+  }
+
+  if (!found && planName) {
+    const customOption = document.createElement("option");
+    customOption.value = planName;
+    customOption.dataset.precio = priceUsd || "0.00";
+    customOption.dataset.dias = validityDays || "30";
+    customOption.textContent = priceUsd
+      ? `${planName} — $${Number(priceUsd).toFixed(2)} USD / mes`
+      : planName;
+    selectEl.appendChild(customOption);
+    selectEl.value = planName;
+  }
+}
+
+// ============================================================================
+// UTILIDADES DE MENSAJES Y FORMATO
 // ============================================================================
 function setStatusMessage(elementId, message, variant = "success") {
   const box = document.getElementById(elementId);
@@ -103,23 +164,8 @@ function openWhatsAppWithMessage(messageText) {
   window.open(waUrl, "_blank", "noopener,noreferrer");
 }
 
-function switchTab(targetTabId) {
-  const tabButtons = document.querySelectorAll(".tab-btn");
-  const tabPanels = document.querySelectorAll(".tab-panel");
-
-  tabButtons.forEach((btn) => {
-    const isMatch = btn.dataset.tab === targetTabId;
-    btn.classList.toggle("active", isMatch);
-    btn.setAttribute("aria-selected", String(isMatch));
-  });
-
-  tabPanels.forEach((panel) => {
-    panel.classList.toggle("active", panel.id === targetTabId);
-  });
-}
-
 // ============================================================================
-// FLUJO 1: COMPRA POR TRANSFERENCIA BANCARIA VÍA WHATSAPP
+// FLUJO 1: COMPRA POR TRANSFERENCIA VÍA WHATSAPP (BOTÓN VERDE)
 // ============================================================================
 function collectPurchaseFormData() {
   const planSelect = document.getElementById("plan-select");
@@ -132,7 +178,7 @@ function collectPurchaseFormData() {
       ? planSelect.options[planSelect.selectedIndex]
       : null;
 
-  const planName = planSelect ? String(planSelect.value || "Plan Mensual").trim() : "Plan Mensual";
+  const planName = planSelect ? String(planSelect.value || "Plan Esencial").trim() : "Plan Esencial";
   const priceUsd = selectedOption ? Number(selectedOption.dataset.precio || 0) : 0;
   const validityDays = selectedOption ? Number(selectedOption.dataset.dias || 30) : 30;
   const modalityLabel = modalitySelect
@@ -189,9 +235,9 @@ async function persistTransferRequestInSupabase(payload) {
 
 function buildWhatsAppTransferMessage(payload) {
   const lines = [
-    `Hola, deseo adquirir una licencia de *${NEXORA_CONFIG.APP_NAME}*.`,
-    `• *Plan seleccionado:* ${payload.planName} ($${payload.priceUsd.toFixed(2)} USD / ${payload.validityDays} días)`,
-    `• *Modalidad de pago:* ${payload.modalityLabel}`,
+    `Hola, deseo comprar una licencia de *${NEXORA_CONFIG.APP_NAME}*.`,
+    `• *Plan seleccionado:* ${payload.planName} ($${payload.priceUsd.toFixed(2)} USD / mes)`,
+    `• *Modalidad de transferencia:* ${payload.modalityLabel}`,
     `• *Titular / Empresa:* ${payload.buyerName}`,
     `• *Correo de activación:* ${payload.buyerEmail}`,
     `• *Código de solicitud:* ${payload.licenseCode}`
@@ -229,7 +275,7 @@ async function handleWhatsAppPurchaseClick() {
   if (!isValidEmail(data.buyerEmail)) {
     setStatusMessage(
       "compra-status",
-      "Ingresa un correo electrónico válido donde recibirás y activarás tu cuenta.",
+      "Ingresa un correo electrónico válido donde recibirás y activarás tu licencia.",
       "error"
     );
     document.getElementById("compra-correo")?.focus();
@@ -241,7 +287,7 @@ async function handleWhatsAppPurchaseClick() {
 
   setStatusMessage(
     "compra-status",
-    `Registrando solicitud ${licenseCode} y preparando chat de WhatsApp...`,
+    `Registrando solicitud ${licenseCode} y abriendo WhatsApp...`,
     "warning"
   );
 
@@ -262,33 +308,94 @@ async function handleWhatsAppPurchaseClick() {
 
   const regEmailInput = document.getElementById("reg-correo");
   const regCodeInput = document.getElementById("reg-codigo");
-  if (regEmailInput && !regEmailInput.value) {
-    regEmailInput.value = data.buyerEmail;
-  }
-  if (regCodeInput && !regCodeInput.value) {
-    regCodeInput.value = licenseCode;
-  }
+  if (regEmailInput && !regEmailInput.value) regEmailInput.value = data.buyerEmail;
+  if (regCodeInput && !regCodeInput.value) regCodeInput.value = licenseCode;
 
-  const waMessage = buildWhatsAppTransferMessage(fullPayload);
-  openWhatsAppWithMessage(waMessage);
+  openWhatsAppWithMessage(buildWhatsAppTransferMessage(fullPayload));
 
   if (dbResult.saved) {
     setStatusMessage(
       "compra-status",
-      `Solicitud ${licenseCode} guardada. Envía tu comprobante por WhatsApp; una vez verificado el pago, activa tu cuenta en la pestaña "Crear cuenta con licencia".`,
+      `Solicitud ${licenseCode} registrada. Envía tu comprobante por WhatsApp; una vez aprobado el pago, activa tu cuenta en "Crear cuenta con licencia".`,
       "success"
     );
   } else {
     setStatusMessage(
       "compra-status",
-      `WhatsApp abierto con el código de referencia ${licenseCode}. Envía tu comprobante para activar tu licencia.`,
+      `WhatsApp abierto con la referencia ${licenseCode}. Envía tu comprobante para activar tu licencia.`,
       "success"
     );
   }
 }
 
 // ============================================================================
-// FLUJO 2: VALIDACIÓN DE LICENCIA APROBADA Y CREACIÓN DE CUENTA
+// FLUJO 2: DEMO DE 72 HORAS
+// ============================================================================
+function handleDemoSubmit(event) {
+  event.preventDefault();
+  clearStatusMessage("demo-status");
+
+  const orgName = String(document.getElementById("demo-organizacion")?.value || "").trim();
+  const demoEmail = normalizeEmail(document.getElementById("demo-correo")?.value);
+
+  if (!orgName) {
+    setStatusMessage("demo-status", "Ingresa el nombre de tu funeraria u organización.", "error");
+    return;
+  }
+
+  if (!isValidEmail(demoEmail)) {
+    setStatusMessage("demo-status", "Ingresa un correo electrónico válido para la demo.", "error");
+    return;
+  }
+
+  const now = Date.now();
+  const expiresAt = now + 72 * 60 * 60 * 1000;
+
+  const demoSession = {
+    isDemo: true,
+    organization: orgName,
+    email: demoEmail,
+    plan: "Demo 72 Horas",
+    licenseCode: "DEMO-72H",
+    startedAt: new Date(now).toISOString(),
+    expiresAt: new Date(expiresAt).toISOString()
+  };
+
+  try {
+    sessionStorage.setItem(NEXORA_CONFIG.DEMO_STORAGE_KEY, JSON.stringify(demoSession));
+  } catch (_) {}
+
+  if (NEXORA_CONFIG.REDIRECT_URL_AFTER_LOGIN) {
+    window.location.href = NEXORA_CONFIG.REDIRECT_URL_AFTER_LOGIN;
+    return;
+  }
+
+  renderDemoDashboard(demoSession);
+}
+
+function renderDemoDashboard(demoSession) {
+  const badgeEl = document.getElementById("user-plan-badge");
+  const welcomeEl = document.getElementById("user-welcome-text");
+  const detailsEl = document.getElementById("user-license-details");
+
+  if (badgeEl) badgeEl.textContent = "Demo 72 Horas";
+  if (welcomeEl) {
+    welcomeEl.textContent = `Entorno demo activo para ${demoSession.organization} (${demoSession.email})`;
+  }
+  if (detailsEl) {
+    detailsEl.innerHTML = `
+      <p><strong>Organización:</strong> ${demoSession.organization}</p>
+      <p><strong>Correo de prueba:</strong> ${demoSession.email}</p>
+      <p><strong>Vigencia:</strong> 72 horas (vence el ${new Date(demoSession.expiresAt).toLocaleString()})</p>
+      <p><strong>Modo:</strong> Demostración aislada de ${NEXORA_CONFIG.APP_NAME}</p>
+    `;
+  }
+
+  navigateToView("view-dashboard");
+}
+
+// ============================================================================
+// FLUJO 3: VALIDACIÓN DE LICENCIA APROBADA Y CREACIÓN DE CUENTA
 // ============================================================================
 async function handleLicenseRegistrationSubmit(event) {
   event.preventDefault();
@@ -318,11 +425,7 @@ async function handleLicenseRegistrationSubmit(event) {
   }
 
   if (password.length < 6) {
-    setStatusMessage(
-      "registro-status",
-      "La contraseña debe tener al menos 6 caracteres.",
-      "error"
-    );
+    setStatusMessage("registro-status", "La contraseña debe tener al menos 6 caracteres.", "error");
     return;
   }
 
@@ -340,7 +443,7 @@ async function handleLicenseRegistrationSubmit(event) {
     if (rpcError) {
       setStatusMessage(
         "registro-status",
-        `Error al consultar la licencia en base de datos: ${rpcError.message}`,
+        `Error al consultar la licencia: ${rpcError.message}`,
         "error"
       );
       return;
@@ -371,7 +474,7 @@ async function handleLicenseRegistrationSubmit(event) {
     if (signUpError) {
       setStatusMessage(
         "registro-status",
-        `No se pudo crear la cuenta de acceso: ${signUpError.message}`,
+        `No se pudo crear la cuenta: ${signUpError.message}`,
         "error"
       );
       return;
@@ -387,28 +490,26 @@ async function handleLicenseRegistrationSubmit(event) {
     } catch (_) {}
 
     const loginEmailInput = document.getElementById("login-correo");
-    if (loginEmailInput) {
-      loginEmailInput.value = email;
-    }
+    if (loginEmailInput) loginEmailInput.value = email;
 
-    switchTab("tab-login");
+    navigateToView("view-login");
     setStatusMessage(
       "login-status",
-      `Cuenta creada con éxito para ${email} (${validation.plan || "Licencia Activa"}). Ingresa ahora con tu contraseña.`,
+      `Cuenta creada para ${email} (${validation.plan || "Licencia Activa"}). Ingresa ahora con tu contraseña.`,
       "success"
     );
   } catch (err) {
     console.error("Error en registro con licencia:", err);
     setStatusMessage(
       "registro-status",
-      "Ocurrió un error inesperado al validar la licencia. Intenta nuevamente.",
+      "Ocurrió un error inesperado al validar la licencia.",
       "error"
     );
   }
 }
 
 // ============================================================================
-// FLUJO 3: INICIO DE SESIÓN, AISLAMIENTO DE SESIÓN Y CIERRE
+// FLUJO 4: INICIO DE SESIÓN Y CIERRE DE SESIÓN
 // ============================================================================
 async function handleLoginSubmit(event) {
   event.preventDefault();
@@ -445,11 +546,16 @@ async function handleLoginSubmit(event) {
     }
 
     if (!data || !data.user) {
-      setStatusMessage("login-status", "No se pudo recuperar la sesión del usuario.", "error");
+      setStatusMessage("login-status", "No se pudo recuperar la sesión.", "error");
       return;
     }
 
-    saveIsolatedSessionMarker(data.user);
+    try {
+      sessionStorage.setItem(
+        NEXORA_CONFIG.SESSION_STORAGE_KEY,
+        JSON.stringify({ uid: data.user.id, email: data.user.email })
+      );
+    } catch (_) {}
 
     if (NEXORA_CONFIG.REDIRECT_URL_AFTER_LOGIN) {
       window.location.href = NEXORA_CONFIG.REDIRECT_URL_AFTER_LOGIN;
@@ -463,26 +569,8 @@ async function handleLoginSubmit(event) {
   }
 }
 
-function saveIsolatedSessionMarker(user) {
-  try {
-    const marker = {
-      uid: user.id,
-      email: user.email,
-      loginAt: new Date().toISOString()
-    };
-    sessionStorage.setItem(NEXORA_CONFIG.SESSION_STORAGE_KEY, JSON.stringify(marker));
-  } catch (_) {}
-}
-
 function renderAuthenticatedDashboard(user) {
   if (!user) return;
-
-  const authContainer = document.getElementById("auth-container");
-  const dashboardContainer = document.getElementById("dashboard-container");
-
-  if (authContainer) authContainer.style.display = "none";
-  if (dashboardContainer) dashboardContainer.classList.add("active");
-
   const meta = user.user_metadata || {};
   const plan = meta.plan || "Licencia Activa";
   const licenseCode = meta.codigo_licencia || "Verificada";
@@ -499,9 +587,11 @@ function renderAuthenticatedDashboard(user) {
       <p><strong>Usuario autenticado:</strong> ${user.email}</p>
       <p><strong>Plan:</strong> ${plan}</p>
       <p><strong>Código de licencia:</strong> ${licenseCode}</p>
-      <p><strong>Estado:</strong> Habilitado para operar en ${NEXORA_CONFIG.APP_NAME}</p>
+      <p><strong>Estado:</strong> Habilitado en ${NEXORA_CONFIG.APP_NAME}</p>
     `;
   }
+
+  navigateToView("view-dashboard");
 }
 
 async function handleLogoutClick() {
@@ -510,69 +600,106 @@ async function handleLogoutClick() {
       await supabase.auth.signOut();
     }
   } catch (err) {
-    console.warn("Error al cerrar sesión en Supabase:", err);
+    console.warn("Error al cerrar sesión:", err);
   }
 
   try {
     sessionStorage.removeItem(NEXORA_CONFIG.SESSION_STORAGE_KEY);
+    sessionStorage.removeItem(NEXORA_CONFIG.DEMO_STORAGE_KEY);
     localStorage.removeItem("nexora_session_cache");
   } catch (_) {}
 
-  window.location.reload();
+  navigateToView("view-principal");
 }
 
 // ============================================================================
-// INICIALIZACIÓN DE EVENTOS DEL DOM
+// INICIALIZACIÓN DE EVENTOS
 // ============================================================================
-function bindUiEvents() {
-  document.querySelectorAll(".tab-btn").forEach((button) => {
-    button.addEventListener("click", () => {
-      const tabId = button.dataset.tab;
-      if (tabId) {
-        switchTab(tabId);
-      }
+function bindNavigationAndActions() {
+  // Botones superiores y de regreso a pantalla principal
+  document.getElementById("brand-home-link")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    navigateToView("view-principal");
+  });
+
+  document.getElementById("btn-top-home")?.addEventListener("click", () => {
+    navigateToView("view-principal");
+  });
+
+  document.getElementById("btn-top-login")?.addEventListener("click", () => {
+    navigateToView("view-login");
+  });
+
+  document.getElementById("btn-top-demo")?.addEventListener("click", () => {
+    navigateToView("view-demo");
+  });
+
+  document.getElementById("hero-btn-login")?.addEventListener("click", () => {
+    navigateToView("view-login");
+  });
+
+  document.getElementById("hero-btn-demo")?.addEventListener("click", () => {
+    navigateToView("view-demo");
+  });
+
+  document.getElementById("hero-btn-activar")?.addEventListener("click", () => {
+    navigateToView("view-activar");
+  });
+
+  // Cualquier botón con atributo [data-go-view]
+  document.querySelectorAll("[data-go-view]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.getAttribute("data-go-view");
+      if (target) navigateToView(target);
     });
   });
 
-  const buyButton = document.getElementById("btn-whatsapp-compra");
-  if (buyButton) {
-    buyButton.addEventListener("click", handleWhatsAppPurchaseClick);
-  }
-
-  const supportButton = document.getElementById("btn-whatsapp-soporte");
-  if (supportButton) {
-    supportButton.addEventListener("click", () => {
-      const supportMessage = [
-        `Hola, necesito asistencia directa sobre *${NEXORA_CONFIG.APP_NAME}*.`,
-        `Motivo: Transferencia bancaria / activación de licencia / acceso.`
-      ].join("\n");
-      openWhatsAppWithMessage(supportMessage);
+  // Botones verdes "Comprar por WhatsApp" de cada tarjeta de plan
+  document.querySelectorAll(".btn-comprar-plan").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      navigateToView("view-comprar", {
+        planName: btn.dataset.plan || "Plan Esencial",
+        priceUsd: btn.dataset.precio || "29.00",
+        validityDays: btn.dataset.dias || "30"
+      });
     });
-  }
+  });
 
-  const loginForm = document.getElementById("form-login");
-  if (loginForm) {
-    loginForm.addEventListener("submit", handleLoginSubmit);
-  }
+  // Botón verde final para enviar solicitud y abrir WhatsApp
+  document.getElementById("btn-whatsapp-compra")?.addEventListener("click", handleWhatsAppPurchaseClick);
 
-  const registerForm = document.getElementById("form-registro-licencia");
-  if (registerForm) {
-    registerForm.addEventListener("submit", handleLicenseRegistrationSubmit);
-  }
+  // Soporte por WhatsApp
+  document.getElementById("btn-whatsapp-soporte")?.addEventListener("click", () => {
+    openWhatsAppWithMessage(
+      `Hola, necesito asistencia directa sobre *${NEXORA_CONFIG.APP_NAME}* (transferencia, licencia o acceso).`
+    );
+  });
 
-  const logoutButton = document.getElementById("btn-logout");
-  if (logoutButton) {
-    logoutButton.addEventListener("click", handleLogoutClick);
-  }
+  // Formularios
+  document.getElementById("form-login")?.addEventListener("submit", handleLoginSubmit);
+  document.getElementById("form-demo")?.addEventListener("submit", handleDemoSubmit);
+  document.getElementById("form-registro-licencia")?.addEventListener("submit", handleLicenseRegistrationSubmit);
+  document.getElementById("btn-logout")?.addEventListener("click", handleLogoutClick);
 }
 
-async function restoreExistingSessionIfAny() {
+async function checkInitialSession() {
+  try {
+    const rawDemo = sessionStorage.getItem(NEXORA_CONFIG.DEMO_STORAGE_KEY);
+    if (rawDemo) {
+      const parsedDemo = JSON.parse(rawDemo);
+      if (parsedDemo && parsedDemo.expiresAt && Date.now() < new Date(parsedDemo.expiresAt).getTime()) {
+        renderDemoDashboard(parsedDemo);
+        return;
+      }
+      sessionStorage.removeItem(NEXORA_CONFIG.DEMO_STORAGE_KEY);
+    }
+  } catch (_) {}
+
   if (!supabase) return;
 
   try {
     const { data, error } = await supabase.auth.getSession();
     if (!error && data && data.session && data.session.user) {
-      saveIsolatedSessionMarker(data.session.user);
       if (NEXORA_CONFIG.REDIRECT_URL_AFTER_LOGIN) {
         window.location.href = NEXORA_CONFIG.REDIRECT_URL_AFTER_LOGIN;
         return;
@@ -585,6 +712,6 @@ async function restoreExistingSessionIfAny() {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
-  bindUiEvents();
-  await restoreExistingSessionIfAny();
+  bindNavigationAndActions();
+  await checkInitialSession();
 });
