@@ -1,5 +1,5 @@
 // ============================================================================
-// NEXORA SUITE - APP.JS (PRUEBA ADMIN SAAS + MÓDULOS BLOQUEADOS + DATOS REALES)
+// NEXORA SUITE - APP.JS (BLOQUEO REGRESO A PRINCIPAL EN SESIÓN + LOGIN LIMPIO)
 // Administradora principal: nexoraec@yahoo.com
 // Cuenta de prueba Administradora SaaS: nexoraecpruebas@yahoo.com
 // ============================================================================
@@ -138,6 +138,7 @@
   let adminLicensesCache = [];
   let recoveryHandled = false;
   let currentDashboardState = null;
+  let activeSystemUser = null;
 
   function resolvePlanTier(planName) {
     const p = String(planName || "").toLowerCase();
@@ -191,6 +192,25 @@
 
   function isSaasTestAdminEmail(email) {
     return normalizeEmail(email) === normalizeEmail(NEXORA_CONFIG.SAAS_TEST_ADMIN_EMAIL);
+  }
+
+  function isInsideSystemView() {
+    const dash = document.getElementById("view-dashboard");
+    const admin = document.getElementById("view-admin");
+    const inDash = dash && dash.classList.contains("active");
+    const inAdmin = admin && admin.classList.contains("active");
+    return Boolean(activeSystemUser || inDash || inAdmin);
+  }
+
+  function syncSystemNavigationLock() {
+    const locked = isInsideSystemView();
+    const navLinks = document.getElementById("header-nav-links");
+    const demoBtn = document.getElementById("btn-top-demo");
+    const loginGoMainBtn = document.getElementById("btn-login-go-main");
+
+    if (navLinks) navLinks.style.display = locked ? "none" : "";
+    if (demoBtn) demoBtn.style.display = locked ? "none" : "";
+    if (loginGoMainBtn) loginGoMainBtn.style.display = locked ? "none" : "";
   }
 
   function showStatusMessage(elementId, message, variant) {
@@ -321,9 +341,10 @@
     } else {
       loginBtn.textContent = "Iniciar Sesión";
       loginBtn.onclick = function () {
-        window.nexoraGoView("view-login");
+        window.nexoraOpenLoginView();
       };
     }
+    syncSystemNavigationLock();
   }
 
   function getWorkspaceData() {
@@ -352,10 +373,21 @@
   }
 
   // ==========================================================================
-  // NAVEGACIÓN ENTRE VISTAS
+  // NAVEGACIÓN ENTRE VISTAS (CON BLOQUEO DE REGRESO A PRINCIPAL EN SESIÓN)
   // ==========================================================================
   window.nexoraGoView = function (viewId, options) {
     const opts = options || {};
+
+    // Si hay sesión activa en el sistema y se intenta ir a view-principal, permanecer en el sistema
+    if (viewId === "view-principal" && isInsideSystemView()) {
+      if (activeSystemUser && isAdminEmail(activeSystemUser.email)) {
+        window.nexoraOpenAdminPanel();
+      } else {
+        window.nexoraGoView("view-dashboard");
+      }
+      return;
+    }
+
     const targetId = document.getElementById(viewId) ? viewId : "view-principal";
 
     document.querySelectorAll(".view-section").forEach(function (section) {
@@ -368,10 +400,19 @@
       selectPlanOption(opts.planName);
     }
 
+    syncSystemNavigationLock();
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   window.nexoraGoMain = function () {
+    if (isInsideSystemView()) {
+      if (activeSystemUser && isAdminEmail(activeSystemUser.email)) {
+        window.nexoraOpenAdminPanel();
+      } else {
+        window.nexoraGoView("view-dashboard");
+      }
+      return;
+    }
     if (window.location.search || window.location.hash) {
       window.history.replaceState({}, "", window.location.pathname);
     }
@@ -379,6 +420,7 @@
   };
 
   window.nexoraGoSection = function (sectionId) {
+    if (isInsideSystemView()) return;
     window.nexoraGoView("view-principal");
     setTimeout(function () {
       const el = document.getElementById(sectionId);
@@ -386,6 +428,47 @@
         el.scrollIntoView({ behavior: "smooth", block: "start" });
       }
     }, 30);
+  };
+
+  window.nexoraOpenLoginView = function () {
+    clearStatusMessage("login-status");
+    const emailInput = document.getElementById("login-correo");
+    const passInput = document.getElementById("login-password");
+    if (emailInput && normalizeEmail(emailInput.value) === normalizeEmail(NEXORA_CONFIG.SAAS_TEST_ADMIN_EMAIL)) {
+      emailInput.value = "";
+    }
+    if (passInput) passInput.value = "";
+    window.nexoraGoView("view-login");
+  };
+
+  // Cambia limpiamente a ingreso con Administradora Principal (nexoraec@yahoo.com)
+  window.nexoraSwitchToMainAdminLogin = async function () {
+    const sb = getSupabaseClient();
+    activeSystemUser = null;
+    try {
+      if (sb) await sb.auth.signOut();
+      sessionStorage.removeItem(NEXORA_CONFIG.SESSION_STORAGE_KEY);
+    } catch (_) {}
+
+    updateHeaderSessionButton(null);
+    clearStatusMessage("login-status");
+
+    const emailInput = document.getElementById("login-correo");
+    const passInput = document.getElementById("login-password");
+    if (emailInput) {
+      emailInput.value = NEXORA_CONFIG.ADMIN_EMAIL;
+    }
+    if (passInput) {
+      passInput.value = "";
+      setTimeout(function () { passInput.focus(); }, 60);
+    }
+
+    window.nexoraGoView("view-login");
+    showStatusMessage(
+      "login-status",
+      "Sesión anterior cerrada. Ingresa la contraseña de " + NEXORA_CONFIG.ADMIN_EMAIL + " para entrar al Panel de Administradora.",
+      "warning"
+    );
   };
 
   window.nexoraSupportWhatsApp = function () {
@@ -833,6 +916,7 @@
   // ==========================================================================
   async function handleAuthenticatedUser(user) {
     if (!user) return;
+    activeSystemUser = user;
     const sb = getSupabaseClient();
 
     try {
@@ -847,7 +931,6 @@
       return;
     }
 
-    // Asegura datos reales precargados para observar el funcionamiento del sistema
     getWorkspaceData();
 
     const saasTestAdmin = isSaasTestAdminEmail(user.email);
@@ -993,10 +1076,9 @@
           '<span style="display:inline-block;background:#fee2e2;color:#991b1b;font-size:0.74rem;font-weight:700;padding:0.25rem 0.65rem;border-radius:999px;margin-bottom:0.6rem;">' + motivoBadge + '</span>' +
           '<h3 style="font-size:1.15rem;font-weight:800;margin-bottom:0.4rem;">' + mod.title + '</h3>' +
           '<p style="font-size:0.9rem;color:#475569;margin-bottom:0.85rem;">' + mod.desc + '</p>' +
-          '<p style="font-size:0.88rem;color:#1e293b;margin-bottom:1.1rem;">Este módulo está actualmente desactivado en esta cuenta de prueba (requiere activación o <strong>' + mod.requiredPlanLabel + '</strong>). Puedes probar el flujo de compra/activación o ir al panel principal de administración.</p>' +
+          '<p style="font-size:0.88rem;color:#1e293b;margin-bottom:1.1rem;">Este módulo está desactivado en esta cuenta de prueba (requiere <strong>' + mod.requiredPlanLabel + '</strong> o ingreso con la Administradora Principal).</p>' +
           '<div style="display:flex;gap:0.6rem;flex-wrap:wrap;">' +
-            '<button type="button" class="btn-green" onclick="nexoraGoView(\'view-comprar\', { planName: \'' + mod.requiredPlanLabel + '\' })">Probar Flujo de Activación (' + mod.requiredPlanLabel + ')</button>' +
-            '<button type="button" class="btn-back" onclick="nexoraGoView(\'view-login\')">Iniciar con Administradora Principal</button>' +
+            '<button type="button" class="btn-blue" onclick="nexoraSwitchToMainAdminLogin()">Ingresar con Administradora Principal</button>' +
           '</div>' +
         '</div>';
       box.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -1124,14 +1206,12 @@
         alertBox.style.display = "block";
         alertBox.className = "status-msg show warning";
         alertBox.innerHTML =
-          "<strong>Cuenta de Prueba Administradora SaaS:</strong> Todos los módulos están desactivados para que puedas observar el bloqueo y el flujo de activación. " +
-          '<button type="button" class="link-btn" onclick="nexoraGoView(\'view-comprar\')">Probar flujo de compra</button>';
+          "<strong>Cuenta de Prueba Administradora SaaS:</strong> Todos los módulos están desactivados. Para salir del sistema solo debes usar <strong>Cerrar sesión</strong> (regresa a Iniciar Sesión). " +
+          '<button type="button" class="link-btn" onclick="nexoraSwitchToMainAdminLogin()">Ingresar con Administradora Principal</button>';
       } else if (isExpired) {
         alertBox.style.display = "block";
         alertBox.className = "status-msg show error";
-        alertBox.innerHTML =
-          "<strong>Tu licencia ha caducado.</strong> Todos los módulos están suspendidos hasta adquirir o renovar tu plan. " +
-          '<button type="button" class="link-btn" onclick="nexoraGoView(\'view-comprar\')">Adquirir plan por WhatsApp ahora</button>';
+        alertBox.innerHTML = "<strong>Tu licencia ha caducado.</strong> Contacta a administración para renovar tu plan.";
       } else if (info.alerta3Dias && info.diasRestantes !== null) {
         alertBox.style.display = "block";
         alertBox.className = "status-msg show warning";
@@ -1140,8 +1220,7 @@
           info.diasRestantes +
           " día(s)</strong> (" +
           formatDateShort(info.fechaVencimiento) +
-          "). Adquiere tu licencia definitiva a tiempo para conservar tus datos. " +
-          '<button type="button" class="link-btn" onclick="nexoraGoView(\'view-comprar\')">Activar plan por WhatsApp</button>';
+          ").";
       } else {
         alertBox.style.display = "none";
       }
@@ -1244,7 +1323,7 @@
   };
 
   // ==========================================================================
-  // PANEL DE ADMINISTRADORA (EXCLUSIVO PARA nexoraec@yahoo.com)
+  // PANEL DE ADMINISTRADORA PRINCIPAL (EXCLUSIVO PARA nexoraec@yahoo.com)
   // ==========================================================================
   window.nexoraOpenAdminPanel = async function () {
     const sb = getSupabaseClient();
@@ -1254,16 +1333,18 @@
     }
 
     const userRes = await sb.auth.getUser();
-    const currentEmail = userRes?.data?.user?.email || "";
+    const currentUser = userRes?.data?.user || activeSystemUser;
+    const currentEmail = currentUser?.email || "";
     if (!isAdminEmail(currentEmail)) {
       showStatusMessage(
         "login-status",
-        "Acceso exclusivo para la administradora nexoraec@yahoo.com.",
+        "Acceso exclusivo para la administradora principal nexoraec@yahoo.com.",
         "error"
       );
       return;
     }
 
+    activeSystemUser = currentUser;
     window.nexoraGoView("view-admin");
     await window.nexoraAdminRefresh();
   };
@@ -1515,10 +1596,13 @@
   };
 
   // ==========================================================================
-  // CIERRE DE SESIÓN Y ARRANQUE SIEMPRE EN PANTALLA PRINCIPAL
+  // CIERRE DE SESIÓN (REGRESA A INICIAR SESIÓN, NO A PANTALLA PRINCIPAL)
   // ==========================================================================
   window.nexoraLogout = async function () {
     const sb = getSupabaseClient();
+    activeSystemUser = null;
+    currentDashboardState = null;
+
     try {
       if (sb) await sb.auth.signOut();
     } catch (_) {}
@@ -1528,7 +1612,7 @@
     } catch (_) {}
 
     updateHeaderSessionButton(null);
-    window.nexoraGoMain();
+    window.nexoraOpenLoginView();
   };
 
   document.addEventListener("DOMContentLoaded", async function () {
@@ -1586,7 +1670,7 @@
     }
 
     if (modo === "login") {
-      window.nexoraGoView("view-login");
+      window.nexoraOpenLoginView();
       return;
     }
     if (modo === "demo") {

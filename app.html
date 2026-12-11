@@ -469,7 +469,6 @@
       font-size: 0.84rem;
     }
 
-    /* DISEÑO CON MENÚ DE MÓDULOS A LA IZQUIERDA (SIDEBAR) */
     .erp-layout {
       display: grid;
       grid-template-columns: 280px minmax(0, 1fr);
@@ -645,14 +644,14 @@
     <div class="header-inner">
       <a href="#principal" id="brand-home-link" class="logo" onclick="nexoraGoMain(); return false;">NEXORA SUITE</a>
 
-      <nav class="nav-center">
+      <nav class="nav-center" id="header-nav-links">
         <a href="#modulos" onclick="nexoraGoSection('modulos'); return false;">Módulos</a>
         <a href="#planes" onclick="nexoraGoSection('planes'); return false;">Planes y Precios</a>
         <a href="#faq" onclick="nexoraGoSection('faq'); return false;">Preguntas Frecuentes</a>
       </nav>
 
       <div class="header-actions">
-        <button type="button" class="btn-nav-outline" id="btn-top-login" onclick="nexoraGoView('view-login')">Iniciar Sesión</button>
+        <button type="button" class="btn-nav-outline" id="btn-top-login" onclick="nexoraOpenLoginView()">Iniciar Sesión</button>
         <button type="button" class="btn-nav-primary" id="btn-top-demo" onclick="nexoraGoView('view-demo')">Probar Demo (3 días)</button>
       </div>
     </div>
@@ -871,7 +870,7 @@
     <div class="container">
       <div class="subview-wrap">
         <div class="subview-topbar">
-          <button type="button" class="btn-back" onclick="nexoraGoMain()">← Pantalla Principal</button>
+          <button type="button" class="btn-back" id="btn-login-go-main" onclick="nexoraGoMain()">← Pantalla Principal</button>
           <span class="module-badge-label">Iniciar sesión</span>
         </div>
 
@@ -905,12 +904,12 @@
     </div>
   </section>
 
-  <!-- VISTA NUEVA CONTRASEÑA (AL VOLVER DEL CORREO DE RECUPERACIÓN) -->
+  <!-- VISTA NUEVA CONTRASEÑA -->
   <section id="view-reset-password" class="view-section">
     <div class="container">
       <div class="subview-wrap">
         <div class="subview-topbar">
-          <button type="button" class="btn-back" onclick="nexoraGoMain()">← Pantalla Principal</button>
+          <button type="button" class="btn-back" onclick="nexoraOpenLoginView()">← Volver a Iniciar Sesión</button>
           <span class="module-badge-label">Restablecer Contraseña</span>
         </div>
 
@@ -973,7 +972,7 @@
           <div id="demo-status" class="status-msg"></div>
 
           <div class="form-footer-links">
-            <button type="button" class="link-btn" onclick="nexoraGoView('view-login')">Ya tengo cuenta, iniciar sesión</button>
+            <button type="button" class="link-btn" onclick="nexoraOpenLoginView()">Ya tengo cuenta, iniciar sesión</button>
             <button type="button" class="link-btn" onclick="nexoraGoView('view-comprar')">Comprar licencia definitiva</button>
           </div>
         </div>
@@ -1079,8 +1078,8 @@
     <div class="container">
       <div class="subview-wrap admin-wide">
         <div class="subview-topbar">
-          <button type="button" class="btn-back" onclick="nexoraGoMain()">← Pantalla Principal</button>
           <span class="module-badge-label" id="user-plan-badge">Sesión Activa</span>
+          <button type="button" class="btn-back" onclick="nexoraLogout()">Cerrar sesión</button>
         </div>
 
         <div class="erp-layout">
@@ -1111,13 +1110,13 @@
     </div>
   </section>
 
-  <!-- VISTA PANEL ADMINISTRADORA (EXCLUSIVO nexoraec@yahoo.com) -->
+  <!-- VISTA PANEL ADMINISTRADORA PRINCIPAL (EXCLUSIVO nexoraec@yahoo.com) -->
   <section id="view-admin" class="view-section">
     <div class="container">
       <div class="subview-wrap admin-wide">
         <div class="subview-topbar">
-          <button type="button" class="btn-back" onclick="nexoraGoMain()">← Pantalla Principal</button>
-          <span class="module-badge-label">Administradora: nexoraec@yahoo.com</span>
+          <span class="module-badge-label">Administradora Principal: nexoraec@yahoo.com</span>
+          <button type="button" class="btn-back" onclick="nexoraLogout()">Cerrar sesión</button>
         </div>
 
         <div class="form-card">
@@ -1152,7 +1151,7 @@
     </div>
     <p>
       Contacto comercial: <a href="https://wa.me/593999140028" target="_blank" rel="noopener noreferrer">+593 99 914 0028</a> |
-      <a href="#login" onclick="nexoraGoView('view-login'); return false;">Acceso a Clientes y Administración</a>
+      <a href="#login" onclick="nexoraOpenLoginView(); return false;">Acceso a Clientes y Administración</a>
     </p>
   </footer>
 
