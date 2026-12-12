@@ -3,244 +3,529 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Nexora Suite | Software SaaS en la Nube para Funerarias</title>
+  <title>Nexora Suite | Software para Funerarias y App de Gestión Exequial en la Nube</title>
   <meta
     name="description"
-    content="Plataforma SaaS en la nube para funerarias en Ecuador y Latinoamérica. Proformas con QR de contratación, expedientes, obituario digital QR, salas de velación, inventario, facturación, reportes ejecutivos y multi-bodega."
+    content="Software para Funerarias y App de Gestión Exequial en la Nube. Proformas detalladas, salas de velación, expedientes, obituario digital QR, inventario, facturación, reportes ejecutivos y multi-bodega."
   />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://funeraria.nexoraec.com/" />
-  <link rel="stylesheet" href="styles.css?v=20261211" />
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-alt: #f1f5f9;
+      --header-bg: #071124;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --border-color: #e2e8f0;
+      --blue: #2563eb;
+      --blue-hover: #1d4ed8;
+      --green: #16a34a;
+      --green-hover: #15803d;
+      --shadow-card: 0 4px 16px rgba(15, 23, 42, 0.05);
+      --radius: 12px;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.55;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 0 1.25rem;
+    }
+
+    /* Encabezado oscuro igual al estilo de app.html */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--header-bg);
+      color: #ffffff;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      min-height: 64px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      font-size: 1.15rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      color: #ffffff;
+    }
+
+    .nav-menu {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: #cbd5e1;
+    }
+
+    .nav-menu a:hover {
+      color: #ffffff;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .btn-ghost-dark {
+      padding: 0.48rem 0.95rem;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      font-size: 0.86rem;
+      font-weight: 600;
+      background: transparent;
+    }
+
+    .btn-ghost-dark:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .btn-top-blue {
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      background: var(--blue);
+      color: #ffffff;
+      font-size: 0.86rem;
+      font-weight: 700;
+    }
+
+    .btn-top-blue:hover {
+      background: var(--blue-hover);
+    }
+
+    /* Portada centrada */
+    .hero-centered {
+      padding: 3.5rem 0 2.5rem;
+      text-align: center;
+      background: #ffffff;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .pill-tag {
+      display: inline-block;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 0.35rem 0.9rem;
+      border-radius: 999px;
+      margin-bottom: 1.1rem;
+    }
+
+    .hero-centered h1 {
+      max-width: 780px;
+      margin: 0 auto 1rem;
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 900;
+      line-height: 1.15;
+      color: var(--text-main);
+    }
+
+    .hero-centered p {
+      max-width: 680px;
+      margin: 0 auto 1.65rem;
+      font-size: 1.02rem;
+      color: var(--text-muted);
+    }
+
+    .cta-pair {
+      display: flex;
+      justify-content: center;
+      gap: 0.8rem;
+      flex-wrap: wrap;
+    }
+
+    .btn-cta-blue {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.72rem 1.3rem;
+      border-radius: 8px;
+      background: var(--blue);
+      color: #ffffff;
+      font-size: 0.92rem;
+      font-weight: 700;
+    }
+
+    .btn-cta-blue:hover {
+      background: var(--blue-hover);
+    }
+
+    .btn-cta-green {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.72rem 1.3rem;
+      border-radius: 8px;
+      background: var(--green);
+      color: #ffffff;
+      font-size: 0.92rem;
+      font-weight: 700;
+    }
+
+    .btn-cta-green:hover {
+      background: var(--green-hover);
+    }
+
+    /* Secciones */
+    .sec {
+      padding: 3.25rem 0;
+    }
+
+    .sec-alt {
+      background: var(--bg-alt);
+      border-top: 1px solid var(--border-color);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .sec-title {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .sec-title h2 {
+      font-size: 1.75rem;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 0.35rem;
+    }
+
+    .sec-title p {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+    }
+
+    .cards-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1.15rem;
+    }
+
+    .info-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      box-shadow: var(--shadow-card);
+    }
+
+    .info-card h3 {
+      font-size: 1rem;
+      font-weight: 800;
+      margin-bottom: 0.4rem;
+      color: var(--text-main);
+    }
+
+    .info-card p {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    /* Planes */
+    .plans-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      max-width: 840px;
+      margin: 0 auto;
+      gap: 1.4rem;
+    }
+
+    .plan-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 1.65rem;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .plan-box.highlight {
+      border: 2px solid var(--blue);
+    }
+
+    .plan-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+
+    .plan-amount {
+      font-size: 2rem;
+      font-weight: 900;
+      margin: 0.35rem 0 0.65rem;
+    }
+
+    .plan-amount span {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .plan-features {
+      list-style: none;
+      font-size: 0.88rem;
+      color: var(--text-main);
+      display: grid;
+      gap: 0.45rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .plan-features li::before {
+      content: "✓ ";
+      color: var(--green);
+      font-weight: 800;
+    }
+
+    .btn-plan-outline {
+      display: block;
+      text-align: center;
+      padding: 0.62rem 1rem;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 0.9rem;
+      font-weight: 700;
+      margin-top: auto;
+    }
+
+    .btn-plan-outline:hover {
+      background: var(--bg-alt);
+    }
+
+    .btn-plan-solid {
+      display: block;
+      text-align: center;
+      padding: 0.65rem 1rem;
+      border-radius: 8px;
+      background: var(--blue);
+      color: #ffffff;
+      font-size: 0.9rem;
+      font-weight: 700;
+      margin-top: auto;
+    }
+
+    .btn-plan-solid:hover {
+      background: var(--blue-hover);
+    }
+
+    .demo-strip {
+      max-width: 840px;
+      margin: 1.5rem auto 0;
+      background: var(--bg-card);
+      border: 1px solid #cbd5e1;
+      border-radius: var(--radius);
+      padding: 1.2rem 1.4rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .demo-strip h3 {
+      font-size: 1rem;
+      font-weight: 800;
+      margin-bottom: 0.2rem;
+    }
+
+    .demo-strip p {
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 768px) {
+      .nav-menu {
+        display: none;
+      }
+    }
+  </style>
 </head>
 <body>
 
-  <!-- Barra de navegación superior -->
-  <header class="navbar">
-    <div class="container nav-content">
+  <header class="topbar">
+    <div class="container topbar-inner">
       <a href="index.html" class="brand">NEXORA SUITE</a>
 
-      <nav class="nav-links" aria-label="Navegación principal">
+      <nav class="nav-menu" aria-label="Menú principal">
         <a href="#modulos">Módulos</a>
         <a href="#planes">Planes y Precios</a>
         <a href="#faq">Preguntas Frecuentes</a>
       </nav>
 
-      <div class="nav-actions">
-        <a href="app.html?modo=login" class="btn-secondary">Iniciar Sesión</a>
-        <a href="app.html?modo=demo" class="btn-primary">Probar Demo (3 días)</a>
+      <div class="top-actions">
+        <a href="app.html?modo=login" class="btn-ghost-dark">Iniciar Sesión</a>
+        <a href="app.html?modo=demo" class="btn-top-blue">Probar Demo (3 días)</a>
       </div>
     </div>
   </header>
 
-  <!-- Hero Principal -->
-  <section class="hero">
-    <div class="container hero-grid">
-      <div class="hero-copy">
-        <span class="badge-pill">Plataforma SaaS en la Nube para Funerarias • Ecuador y Latinoamérica</span>
-        <h1>Control total para tu funeraria: desde la atención a la familia hasta la rentabilidad real.</h1>
-        <p>
-          Administra cotizaciones con desglose y QR de contratación, expedientes, obituarios digitales,
-          salas de velación, inventario de cofres y urnas, facturación y múltiples sedes desde cualquier dispositivo.
-        </p>
+  <section class="hero-centered">
+    <div class="container">
+      <span class="pill-tag">Software Especializado para Agencias Funerarias</span>
+      <h1>Software para Funerarias y App de Gestión Exequial en la Nube</h1>
+      <p>
+        Optimiza cada etapa de tu agencia funeraria desde cualquier computadora o celular. Genera
+        proformas detalladas en segundos, envíalas por WhatsApp o correo, gestiona salas de
+        velación, expedientes y controla tus ingresos y ganancias reales.
+      </p>
 
-        <div class="hero-cta">
-          <a href="app.html?modo=demo" class="btn-primary btn-lg">Probar Demo Completa Gratis (3 días)</a>
-          <a href="#planes" class="btn-secondary btn-lg">Ver Planes y Precios</a>
-        </div>
-
-        <div class="hero-metrics">
-          <div>
-            <strong>8 Módulos</strong>
-            <span>Operativos y financieros</span>
-          </div>
-          <div>
-            <strong>Demo 100% Abierta</strong>
-            <span>Prueba todos los módulos 3 días</span>
-          </div>
-          <div>
-            <strong>Multi-Sede</strong>
-            <span>Escalable por sucursales</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="hero-card" aria-label="Resumen operativo del sistema">
-        <div class="card-header-bar">
-          <span>Panel Operativo • Nexora Suite</span>
-          <span class="status-dot">En línea</span>
-        </div>
-
-        <div class="preview-stats">
-          <div class="stat-box">
-            <small>Cotización y Contratación</small>
-            <strong>Desglose + QR</strong>
-            <span>Envío directo por WhatsApp</span>
-          </div>
-          <div class="stat-box">
-            <small>Salas de Velación</small>
-            <strong>Tiempo Real</strong>
-            <span>Ocupación y desinfección</span>
-          </div>
-          <div class="stat-box">
-            <small>Inventario y Bodegas</small>
-            <strong>Stock Mínimo</strong>
-            <span>Alertas y traspasos por sede</span>
-          </div>
-          <div class="stat-box">
-            <small>Reportes Ejecutivos</small>
-            <strong>Margen Neto</strong>
-            <span>Ingresos vs. gastos operativos</span>
-          </div>
-        </div>
+      <div class="cta-pair">
+        <a href="#planes" class="btn-cta-blue">Ver Planes y Precios</a>
+        <a href="https://wa.me/593999140028?text=Hola%2C%20deseo%20informaci%C3%B3n%20sobre%20Nexora%20Suite%20para%20funerarias." target="_blank" rel="noopener noreferrer" class="btn-cta-green">Contactar por WhatsApp</a>
       </div>
     </div>
   </section>
 
-  <!-- Sección de los 8 Módulos -->
-  <section id="modulos" class="section">
+  <section id="modulos" class="sec">
     <div class="container">
-      <div class="section-head">
-        <h2>Los 8 módulos diseñados para cada área de tu funeraria</h2>
-        <p>Centraliza la atención inmediata, el control operativo y los resultados financieros en un solo sistema.</p>
+      <div class="sec-title">
+        <h2>Todo lo que tu funeraria necesita en un solo sistema</h2>
+        <p>Diseñado para eliminar hojas de cálculo dispersas y agilizar la atención a las familias.</p>
       </div>
 
-      <div class="modules-grid">
-        <article class="module-card">
-          <h3>1. Proformas y Cotizaciones QR</h3>
-          <p>Configura servicio, sala, cofre/urna, traslado y adicionales con desglose campo por campo, IVA y código QR de contratación.</p>
+      <div class="cards-3">
+        <article class="info-card">
+          <h3>1. Proformas y Cotizaciones Rápidas</h3>
+          <p>Calcula paquetes de inhumación, cremación, traslado, sala y adicionales con desglose, IVA y código QR de contratación.</p>
         </article>
 
-        <article class="module-card">
+        <article class="info-card">
           <h3>2. Expedientes y Clientes</h3>
-          <p>Ficha completa del fallecido, familiar responsable, cédula, etapa del servicio, documentación legal y observaciones.</p>
+          <p>Administra la ficha completa del fallecido, familiar responsable, cédula, etapa del servicio y observaciones.</p>
         </article>
 
-        <article class="module-card">
+        <article class="info-card">
           <h3>3. Obituario Digital QR</h3>
-          <p>Publica esquelas digitales con datos de velación, horario de ceremonia, destino final y código QR compartible con familiares.</p>
+          <p>Genera esquelas digitales con datos de velación, ceremonia, camposanto o crematorio y código QR compartible.</p>
         </article>
 
-        <article class="module-card">
+        <article class="info-card">
           <h3>4. Salas de Velación</h3>
-          <p>Control en tiempo real de salas disponibles, ocupadas o en protocolo de desinfección con horarios de ingreso y salida.</p>
+          <p>Controla disponibilidad en tiempo real, horarios de ingreso y salida y protocolo de desinfección de cada sala.</p>
         </article>
 
-        <article class="module-card">
-          <h3>5. Inventario Cofres y Urnas</h3>
-          <p>Control de existencias por SKU, entradas, salidas, costos, precios de venta y alertas automáticas de stock mínimo.</p>
+        <article class="info-card">
+          <h3>5. Inventario de Cofres y Urnas</h3>
+          <p>Registra existencias por SKU, costos unitarios, precios de venta y alertas automáticas de stock mínimo.</p>
         </article>
 
-        <article class="module-card">
+        <article class="info-card">
           <h3>6. Facturación y Gastos</h3>
-          <p>Emisión de comprobantes con impuestos automáticos y registro de costos y gastos operativos por caso.</p>
+          <p>Registra comprobantes con impuestos automáticos y controla los gastos operativos de cada servicio.</p>
         </article>
 
-        <article class="module-card">
+        <article class="info-card">
           <h3>7. Reportes Ejecutivos</h3>
-          <p>Análisis de ingresos facturados, gastos operativos, ganancia neta y margen consolidado de la operación.</p>
+          <p>Visualiza ingresos facturados, gastos operativos, margen neto y ganancia real consolidada.</p>
         </article>
 
-        <article class="module-card">
+        <article class="info-card">
           <h3>8. Multi-Bodega y Sucursales</h3>
-          <p>Control de stock por sucursal y registro de transferencias de cofres, urnas e insumos entre sedes.</p>
+          <p>Gestiona existencias entre sucursales y registra traslados de cofres, urnas e insumos entre sedes.</p>
         </article>
       </div>
     </div>
   </section>
 
-  <!-- Sección de Planes y Precios (2 Planes + Demo Completa) -->
-  <section id="planes" class="section section-alt">
+  <section id="planes" class="sec sec-alt">
     <div class="container">
-      <div class="section-head">
-        <h2>Planes transparentes según el tamaño de tu funeraria</h2>
-        <p>Activa tu licencia mediante transferencia bancaria local (Ecuador) o transferencia internacional.</p>
+      <div class="sec-title">
+        <h2>Planes y Precios</h2>
+        <p>Elige el plan adecuado para tu operación o inicia una prueba gratuita de 3 días.</p>
       </div>
 
-      <div class="pricing-grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); max-width: 860px; margin: 0 auto;">
-        <!-- Plan Esencial -->
-        <div class="plan-card">
-          <div class="plan-name">Plan Esencial</div>
-          <div class="plan-price">$39 <span>USD / mes</span></div>
-          <p class="plan-desc">Ideal para funerarias en operación con 1 sede principal y hasta 3 usuarios.</p>
-          <ul class="plan-list">
-            <li>Hasta 3 usuarios activos</li>
-            <li>1 sede principal</li>
+      <div class="plans-2">
+        <div class="plan-box">
+          <div class="plan-title">Plan Esencial</div>
+          <div class="plan-amount">$39 <span>USD / mes</span></div>
+          <ul class="plan-features">
+            <li>Hasta 3 usuarios activos • 1 sede principal</li>
             <li>Proformas y Cotizaciones con desglose y QR</li>
             <li>Expedientes y Clientes completos</li>
             <li>Obituario Digital QR</li>
             <li>Control de Salas de Velación</li>
           </ul>
-          <a href="app.html?modo=comprar&plan=Plan%20Esencial" class="btn-secondary btn-block">Comprar Plan Esencial</a>
+          <a href="app.html?modo=comprar&plan=Plan%20Esencial" class="btn-plan-outline">Seleccionar Plan Esencial</a>
         </div>
 
-        <!-- Plan Corporativo -->
-        <div class="plan-card featured">
-          <div class="plan-ribbon">Más Completo</div>
-          <div class="plan-name">Plan Corporativo</div>
-          <div class="plan-price">$79 <span>USD / mes</span></div>
-          <p class="plan-desc">Control total operativo, inventario, rentabilidad financiera y múltiples sucursales.</p>
-          <ul class="plan-list">
+        <div class="plan-box highlight">
+          <div class="plan-title">Plan Corporativo</div>
+          <div class="plan-amount">$79 <span>USD / mes</span></div>
+          <ul class="plan-features">
             <li>Usuarios y sucursales ilimitados</li>
-            <li>Todo lo incluido en el Plan Esencial</li>
+            <li>Todo lo del Plan Esencial</li>
             <li>Inventario de Cofres y Urnas con alertas</li>
-            <li>Facturación y Gastos operativos por servicio</li>
-            <li>Reportes Ejecutivos de margen y utilidad neta</li>
-            <li>Multi-Bodega y transferencias entre sedes</li>
+            <li>Facturación y Gastos operativos por caso</li>
+            <li>Reportes Ejecutivos y Multi-Bodega</li>
           </ul>
-          <a href="app.html?modo=comprar&plan=Plan%20Corporativo" class="btn-primary btn-block">Comprar Plan Corporativo</a>
+          <a href="app.html?modo=comprar&plan=Plan%20Corporativo" class="btn-plan-solid">Seleccionar Plan Corporativo</a>
         </div>
       </div>
 
-      <!-- Banner de Demo Completa -->
-      <div class="demo-banner">
+      <div class="demo-strip">
         <div>
-          <h3>¿Deseas evaluar todo el sistema antes de contratar?</h3>
-          <p>Activa tu <strong>Demo Completa de 3 días</strong> con los 8 módulos habilitados y espacio limpio para pruebas reales.</p>
+          <h3>Prueba Gratuita de 3 Días (8 Módulos Activos)</h3>
+          <p>Registra tu cuenta demo con los 8 módulos habilitados y entorno limpio para probar.</p>
         </div>
-        <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
-          <a href="app.html?modo=demo" class="btn-primary">Iniciar Demo Gratis (3 días)</a>
-          <a href="app.html?modo=activar" class="btn-outline">Ya tengo código de licencia</a>
+        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+          <a href="app.html?modo=demo" class="btn-cta-blue">Crear Demo Gratis</a>
+          <a href="app.html?modo=activar" class="btn-plan-outline" style="margin-top:0;">Activar Licencia</a>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Preguntas Frecuentes -->
-  <section id="faq" class="section">
-    <div class="container faq-box">
-      <h2>Preguntas Frecuentes</h2>
-
-      <div class="faq-item">
-        <h4>¿Qué incluye la prueba gratuita de 3 días?</h4>
-        <p>Incluye acceso completo durante 72 horas a los 8 módulos del sistema (tanto operativos como financieros) con un entorno limpio para que registres tus propios casos de prueba.</p>
+  <section id="faq" class="sec">
+    <div class="container" style="max-width:820px;">
+      <div class="sec-title">
+        <h2>Preguntas Frecuentes</h2>
       </div>
-
-      <div class="faq-item">
-        <h4>¿Cómo realizo el pago de mi suscripción?</h4>
-        <p>Puedes pagar mediante transferencia bancaria local en Ecuador o transferencia internacional. Al generar tu solicitud desde el portal, coordinamos el comprobante por WhatsApp y activamos tu licencia.</p>
+      <div class="info-card" style="margin-bottom:0.9rem;">
+        <h3>¿Cómo funciona la Demo Gratuita de 3 días?</h3>
+        <p>Te da acceso durante 3 días a los 8 módulos del sistema con un espacio limpio para cargar tus propios registros de prueba.</p>
       </div>
-
-      <div class="faq-item">
-        <h4>¿Necesito instalar algún programa en mi computadora?</h4>
-        <p>No. Nexora Suite funciona 100% en la nube desde navegador web en computadora, tablet o teléfono móvil.</p>
+      <div class="info-card">
+        <h3>¿Cómo activo mi plan luego del pago?</h3>
+        <p>Generas la solicitud en Comprar Plan, envías tu comprobante por WhatsApp al +593 999 140 028 y, una vez aprobada, activas tu acceso con el código recibido.</p>
       </div>
     </div>
   </section>
-
-  <!-- Pie de página -->
-  <footer class="footer">
-    <div class="container footer-grid">
-      <div>
-        <strong>NEXORA SUITE</strong> • Plataforma SaaS para Funerarias
-      </div>
-      <div class="footer-links">
-        <a href="app.html?modo=login">Iniciar Sesión</a>
-        <a href="app.html?modo=demo">Demo 3 días</a>
-        <a href="app.html?modo=activar">Activar Licencia</a>
-        <a href="app.html?modo=comprar">Comprar Plan</a>
-      </div>
-    </div>
-  </footer>
 
 </body>
 </html>
