@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal SaaS | Nexora Suite</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="stylesheet" href="styles.css?v=20261211" />
+  <style>
+    /* Estilos específicos de vistas y formularios del portal operativo */
+    .portal-wrap {
+      max-width: 1120px;
+      margin: 2rem auto 3.5rem;
+      padding: 0 1.25rem;
+    }
+
+    .portal-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 1.75rem;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+    }
+
+    .portal-card-narrow {
+      max-width: 540px;
+      margin: 0 auto;
+    }
+
+    .view-section {
+      display: none;
+    }
+
+    .view-section.active {
+      display: block;
+    }
+
+    .form-group {
+      margin-bottom: 0.95rem;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 0.35rem;
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 0.62rem 0.78rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      font-size: 0.9rem;
+      color: #0f172a;
+      background: #ffffff;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus {
+      outline: 2px solid #93c5fd;
+      border-color: #1d4ed8;
+    }
+
+    .status-msg {
+      display: none;
+      margin-top: 0.85rem;
+      padding: 0.75rem 0.95rem;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-weight: 600;
+    }
+
+    .status-msg.show {
+      display: block;
+    }
+
+    .status-msg.success {
+      background: #dcfce7;
+      color: #166534;
+      border: 1px solid #86efac;
+    }
+
+    .status-msg.error {
+      background: #fee2e2;
+      color: #991b1b;
+      border: 1px solid #fca5a5;
+    }
+
+    .status-msg.warning {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+    }
+
+    .btn-blue {
+      background: #1d4ed8;
+      color: #ffffff;
+      border: none;
+      border-radius: 7px;
+      padding: 0.65rem 1.15rem;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-blue:hover {
+      background: #1e40af;
+    }
+
+    .btn-green {
+      background: #15803d;
+      color: #ffffff;
+      border: none;
+      border-radius: 7px;
+      padding: 0.65rem 1.15rem;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-green:hover {
+      background: #166534;
+    }
+
+    .btn-back {
+      background: #f1f5f9;
+      color: #1e293b;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 0.55rem 0.95rem;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-back:hover {
+      background: #e2e8f0;
+    }
+
+    .dashboard-layout {
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      gap: 1.35rem;
+      margin-top: 1.25rem;
+    }
+
+    @media (max-width: 860px) {
+      .dashboard-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .sidebar-modules {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .sidebar-mod-btn {
+      width: 100%;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.68rem 0.85rem;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .sidebar-mod-btn.active {
+      background: #eff6ff;
+      border-color: #1d4ed8;
+      color: #1d4ed8;
+    }
+
+    .sidebar-mod-btn.locked {
+      opacity: 0.72;
+    }
+
+    .sidebar-mod-tag {
+      font-size: 0.68rem;
+      padding: 0.14rem 0.45rem;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    .sidebar-mod-btn.active .sidebar-mod-tag {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+
+    .workspace-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.85rem;
+    }
+
+    .workspace-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.85rem;
+    }
+
+    @media (max-width: 720px) {
+      .workspace-grid-2,
+      .workspace-grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .saved-list-item {
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 0.75rem 0.9rem;
+      margin-top: 0.55rem;
+      font-size: 0.84rem;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.85rem;
+      margin-bottom: 1rem;
+    }
+
+    .kpi-card {
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 0.85rem;
+    }
+
+    .kpi-card small {
+      display: block;
+      font-size: 0.75rem;
+      color: #64748b;
+      margin-bottom: 0.25rem;
+    }
+
+    .kpi-card strong {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Barra superior -->
+  <header class="navbar">
+    <div class="container nav-content">
+      <a href="javascript:void(0)" class="brand" onclick="nexoraGoMain()">NEXORA SUITE</a>
+
+      <nav id="header-nav-links" class="nav-links" aria-label="Navegación del portal">
+        <a href="javascript:void(0)" onclick="nexoraGoSection('modulos')">Módulos</a>
+        <a href="javascript:void(0)" onclick="nexoraGoSection('planes')">Planes y Precios</a>
+        <a href="javascript:void(0)" onclick="nexoraGoSection('faq')">Preguntas Frecuentes</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" id="btn-top-login" class="btn-secondary" onclick="nexoraOpenLoginView()">Iniciar Sesión</button>
+        <button type="button" id="btn-top-demo" class="btn-primary" onclick="nexoraGoView('view-demo')">Probar Demo (3 días)</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Vista Principal Embebida (por si se navega directamente en app.html) -->
+  <main id="view-principal" class="view-section active">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <span class="badge-pill">Plataforma SaaS en la Nube para Funerarias • Ecuador y Latinoamérica</span>
+          <h1>Control total para tu funeraria: desde la atención a la familia hasta la rentabilidad real.</h1>
+          <p>
+            Administra cotizaciones con desglose y QR de contratación, expedientes, obituarios digitales,
+            salas de velación, inventario de cofres y urnas, facturación y múltiples sedes desde cualquier dispositivo.
+          </p>
+          <div class="hero-cta">
+            <button type="button" class="btn-primary btn-lg" onclick="nexoraGoView('view-demo')">Probar Demo Completa Gratis (3 días)</button>
+            <button type="button" class="btn-secondary btn-lg" onclick="nexoraGoSection('planes')">Ver Planes y Precios</button>
+          </div>
+          <div class="hero-metrics">
+            <div><strong>8 Módulos</strong><span>Operativos y financieros</span></div>
+            <div><strong>Demo 100% Abierta</strong><span>Prueba todos los módulos 3 días</span></div>
+            <div><strong>Multi-Sede</strong><span>Escalable por sucursales</span></div>
+          </div>
+        </div>
+
+        <div class="hero-card">
+          <div class="card-header-bar">
+            <span>Panel Operativo • Nexora Suite</span>
+            <span class="status-dot">En línea</span>
+          </div>
+          <div class="preview-stats">
+            <div class="stat-box"><small>Cotización y Contratación</small><strong>Desglose + QR</strong><span>Envío directo por WhatsApp</span></div>
+            <div class="stat-box"><small>Salas de Velación</small><strong>Tiempo Real</strong><span>Ocupación y desinfección</span></div>
+            <div class="stat-box"><small>Inventario y Bodegas</small><strong>Stock Mínimo</strong><span>Alertas y traspasos por sede</span></div>
+            <div class="stat-box"><small>Reportes Ejecutivos</small><strong>Margen Neto</strong><span>Ingresos vs. gastos operativos</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="modulos" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Los 8 módulos diseñados para cada área de tu funeraria</h2>
+          <p>Centraliza la atención inmediata, el control operativo y los resultados financieros en un solo sistema.</p>
+        </div>
+        <div class="modules-grid">
+          <article class="module-card"><h3>1. Proformas y Cotizaciones QR</h3><p>Desglose campo por campo, IVA y código QR de contratación.</p></article>
+          <article class="module-card"><h3>2. Expedientes y Clientes</h3><p>Ficha del fallecido, familiar responsable, etapas y documentación.</p></article>
+          <article class="module-card"><h3>3. Obituario Digital QR</h3><p>Esquelas digitales con datos de velación, ceremonia y código QR.</p></article>
+          <article class="module-card"><h3>4. Salas de Velación</h3><p>Ocupación en tiempo real, horarios y protocolización de desinfección.</p></article>
+          <article class="module-card"><h3>5. Inventario Cofres y Urnas</h3><p>Existencias por SKU, costos, precios y alertas de stock mínimo.</p></article>
+          <article class="module-card"><h3>6. Facturación y Gastos</h3><p>Comprobantes con impuestos automáticos y costos operativos por caso.</p></article>
+          <article class="module-card"><h3>7. Reportes Ejecutivos</h3><p>Ingresos, gastos operativos, ganancia neta y margen consolidado.</p></article>
+          <article class="module-card"><h3>8. Multi-Bodega y Sucursales</h3><p>Control de existencias y traspasos entre sedes o bodegas.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="planes" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>Planes transparentes según el tamaño de tu funeraria</h2>
+          <p>Activa tu licencia mediante transferencia bancaria local (Ecuador) o transferencia internacional.</p>
+        </div>
+        <div class="pricing-grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); max-width: 860px; margin: 0 auto;">
+          <div class="plan-card">
+            <div class="plan-name">Plan Esencial</div>
+            <div class="plan-price">$39 <span>USD / mes</span></div>
+            <p class="plan-desc">Hasta 3 usuarios activos y 1 sede principal con los módulos de atención operativa.</p>
+            <ul class="plan-list">
+              <li>Hasta 3 usuarios activos</li>
+              <li>1 sede principal</li>
+              <li>Proformas y Cotizaciones con desglose y QR</li>
+              <li>Expedientes y Clientes completos</li>
+              <li>Obituario Digital QR</li>
+              <li>Control de Salas de Velación</li>
+            </ul>
+            <button type="button" class="btn-secondary btn-block" onclick="nexoraGoView('view-comprar', { planName: 'Plan Esencial' })">Comprar Plan Esencial</button>
+          </div>
+
+          <div class="plan-card featured">
+            <div class="plan-ribbon">Más Completo</div>
+            <div class="plan-name">Plan Corporativo</div>
+            <div class="plan-price">$79 <span>USD / mes</span></div>
+            <p class="plan-desc">Usuarios y sucursales ilimitados con los 8 módulos operativos y financieros activos.</p>
+            <ul class="plan-list">
+              <li>Usuarios y sucursales ilimitados</li>
+              <li>Todo lo incluido en el Plan Esencial</li>
+              <li>Inventario de Cofres y Urnas con alertas</li>
+              <li>Facturación y Gastos operativos por servicio</li>
+              <li>Reportes Ejecutivos de margen y utilidad neta</li>
+              <li>Multi-Bodega y transferencias entre sedes</li>
+            </ul>
+            <button type="button" class="btn-primary btn-block" onclick="nexoraGoView('view-comprar', { planName: 'Plan Corporativo' })">Comprar Plan Corporativo</button>
+          </div>
+        </div>
+
+        <div class="demo-banner">
+          <div>
+            <h3>¿Deseas evaluar todo el sistema antes de contratar?</h3>
+            <p>Activa tu <strong>Demo Completa de 3 días</strong> con los 8 módulos habilitados y espacio limpio.</p>
+          </div>
+          <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
+            <button type="button" class="btn-primary" onclick="nexoraGoView('view-demo')">Iniciar Demo Gratis (3 días)</button>
+            <button type="button" class="btn-outline" onclick="nexoraGoView('view-activar')">Ya tengo código de licencia</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="section">
+      <div class="container faq-box">
+        <h2>Preguntas Frecuentes</h2>
+        <div class="faq-item">
+          <h4>¿Qué incluye la prueba gratuita de 3 días?</h4>
+          <p>Incluye 72 horas con los 8 módulos habilitados y espacio limpio (0 registros iniciales) para probar con tus propios datos.</p>
+        </div>
+        <div class="faq-item">
+          <h4>¿Cómo se activa una licencia comprada?</h4>
+          <p>Generas tu solicitud de transferencia por WhatsApp, envías tu comprobante, se aprueba tu licencia y luego activas tu cuenta en el portal con el código recibido.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Vista Comprar Licencia -->
+  <section id="view-comprar" class="view-section">
+    <div class="portal-wrap">
+      <div class="portal-card portal-card-narrow">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+          <h2 style="font-size:1.35rem;font-weight:800;">Solicitar Licencia por Transferencia</h2>
+          <button type="button" class="btn-back" onclick="nexoraGoMain()">Volver</button>
+        </div>
+        <p style="font-size:0.88rem;color:#475569;margin-bottom:1.1rem;">
+          Completa tus datos para generar tu código de solicitud y coordinar el comprobante de pago por WhatsApp.
+        </p>
+
+        <form onsubmit="nexoraBuyWhatsApp(event)">
+          <div class="form-group">
+            <label for="plan-select">Plan</label>
+            <select id="plan-select">
+              <option value="Plan Esencial" data-precio="39">Plan Esencial — $39.00 USD / mes</option>
+              <option value="Plan Corporativo" data-precio="79">Plan Corporativo — $79.00 USD / mes</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="compra-modalidad">Modalidad de transferencia</label>
+            <select id="compra-modalidad">
+              <option value="Transferencia bancaria local (Ecuador)">Transferencia bancaria local (Ecuador)</option>
+              <option value="Transferencia internacional">Transferencia internacional</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="compra-nombre">Nombre completo o razón social</label>
+            <input type="text" id="compra-nombre" placeholder="Ej. Funeraria San Miguel" required />
+          </div>
+
+          <div class="form-group">
+            <label for="compra-correo">Correo electrónico para activar licencia</label>
+            <input type="email" id="compra-correo" placeholder="correo@empresa.com" required />
+          </div>
+
+          <button type="submit" class="btn-green" style="width:100%;">Generar Solicitud y Abrir WhatsApp</button>
+        </form>
+
+        <div id="compra-status" class="status-msg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Vista Demo Gratuita 3 Días -->
+  <section id="view-demo" class="view-section">
+    <div class="portal-wrap">
+      <div class="portal-card portal-card-narrow">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+          <h2 style="font-size:1.35rem;font-weight:800;">Demo Completa Gratis (3 Días)</h2>
+          <button type="button" class="btn-back" onclick="nexoraGoMain()">Volver</button>
+        </div>
+        <p style="font-size:0.88rem;color:#475569;margin-bottom:1.1rem;">
+          Crea tu cuenta demo con los <strong>8 módulos habilitados</strong> durante 3 días y espacio limpio para probar.
+        </p>
+
+        <form onsubmit="nexoraDemo(event)">
+          <div class="form-group">
+            <label for="demo-organizacion">Nombre de la funeraria o empresa</label>
+            <input type="text" id="demo-organizacion" placeholder="Ej. Funeraria Central" required />
+          </div>
+
+          <div class="form-group">
+            <label for="demo-correo">Correo electrónico</label>
+            <input type="email" id="demo-correo" placeholder="correo@ejemplo.com" required />
+          </div>
+
+          <div class="form-group">
+            <label for="demo-password">Crea una contraseña (mín. 8 caracteres, letra y número)</label>
+            <input type="password" id="demo-password" placeholder="••••••••" required />
+          </div>
+
+          <button type="submit" id="btn-submit-demo" class="btn-blue" style="width:100%;">Crear Cuenta Demo (3 Días)</button>
+        </form>
+
+        <div id="demo-status" class="status-msg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Vista Activar Licencia -->
+  <section id="view-activar" class="view-section">
+    <div class="portal-wrap">
+      <div class="portal-card portal-card-narrow">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+          <h2 style="font-size:1.35rem;font-weight:800;">Activar Licencia Aprobada</h2>
+          <button type="button" class="btn-back" onclick="nexoraGoMain()">Volver</button>
+        </div>
+        <p style="font-size:0.88rem;color:#475569;margin-bottom:1.1rem;">
+          Ingresa el correo registrado, tu código de licencia aprobado y crea tu contraseña de acceso.
+        </p>
+
+        <form onsubmit="nexoraRegisterLicense(event)">
+          <div class="form-group">
+            <label for="reg-correo">Correo electrónico</label>
+            <input type="email" id="reg-correo" placeholder="correo@empresa.com" required />
+          </div>
+
+          <div class="form-group">
+            <label for="reg-codigo">Código de licencia</label>
+            <input type="text" id="reg-codigo" placeholder="NXR-XXXX-XXXX" required />
+          </div>
+
+          <div class="form-group">
+            <label for="reg-password">Contraseña nueva</label>
+            <input type="password" id="reg-password" placeholder="••••••••" required />
+          </div>
+
+          <button type="submit" class="btn-blue" style="width:100%;">Activar Cuenta</button>
+        </form>
+
+        <div id="registro-status" class="status-msg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Vista Iniciar Sesión -->
+  <section id="view-login" class="view-section">
+    <div class="portal-wrap">
+      <div class="portal-card portal-card-narrow">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+          <h2 style="font-size:1.35rem;font-weight:800;">Iniciar Sesión</h2>
+          <button type="button" id="btn-login-go-main" class="btn-back" onclick="nexoraGoMain()">Volver</button>
+        </div>
+
+        <form onsubmit="nexoraLogin(event)">
+          <div class="form-group">
+            <label for="login-correo">Correo electrónico</label>
+            <input type="email" id="login-correo" placeholder="correo@ejemplo.com" required />
+          </div>
+
+          <div class="form-group">
+            <label for="login-password">Contraseña</label>
+            <input type="password" id="login-password" placeholder="••••••••" required />
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+            <button type="submit" id="btn-submit-login" class="btn-blue">Ingresar al Sistema</button>
+            <button type="button" class="btn-back" onclick="nexoraForgotPassword()">¿Olvidaste tu contraseña?</button>
+          </div>
+        </form>
+
+        <div id="login-status" class="status-msg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Vista Restablecer Contraseña -->
+  <section id="view-reset-password" class="view-section">
+    <div class="portal-wrap">
+      <div class="portal-card portal-card-narrow">
+        <h2 style="font-size:1.35rem;font-weight:800;margin-bottom:0.85rem;">Establecer Nueva Contraseña</h2>
+        <form onsubmit="nexoraSaveRecoveredPassword(event)">
+          <div class="form-group">
+            <label for="reset-new-password">Nueva contraseña</label>
+            <input type="password" id="reset-new-password" placeholder="••••••••" required />
+          </div>
+          <div class="form-group">
+            <label for="reset-confirm-password">Confirmar nueva contraseña</label>
+            <input type="password" id="reset-confirm-password" placeholder="••••••••" required />
+          </div>
+          <button type="submit" class="btn-blue" style="width:100%;">Guardar Nueva Contraseña</button>
+        </form>
+        <div id="reset-status" class="status-msg"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Vista Dashboard Operativo (8 Módulos) -->
+  <section id="view-dashboard" class="view-section">
+    <div class="portal-wrap">
+      <div class="portal-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;padding-bottom:1rem;border-bottom:1px solid #e2e8f0;">
+          <div>
+            <span id="user-plan-badge" class="badge-pill" style="margin-bottom:0.35rem;">Plan Activo</span>
+            <h2 id="user-welcome-text" style="font-size:1.3rem;font-weight:800;">Panel Operativo</h2>
+          </div>
+          <button type="button" class="btn-back" onclick="nexoraLogout()">Cerrar Sesión</button>
+        </div>
+
+        <div id="client-expiration-alert" class="status-msg"></div>
+
+        <div id="user-license-details" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.6rem;font-size:0.84rem;color:#334155;margin-top:0.9rem;background:#f8fafc;padding:0.75rem 0.9rem;border-radius:8px;border:1px solid #e2e8f0;"></div>
+        <p id="user-plan-limits-text" style="font-size:0.84rem;color:#475569;margin-top:0.65rem;"></p>
+
+        <div class="dashboard-layout">
+          <aside id="user-modules-sidebar" class="sidebar-modules" aria-label="Módulos del sistema"></aside>
+          <div id="module-workspace-box" style="border:1px solid #e2e8f0;border-radius:10px;padding:1.25rem;background:#ffffff;"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Vista Panel Administrativo -->
+  <section id="view-admin" class="view-section">
+    <div class="portal-wrap">
+      <div class="portal-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;padding-bottom:1rem;border-bottom:1px solid #e2e8f0;">
+          <div>
+            <span class="badge-pill" style="margin-bottom:0.35rem;">Administración General</span>
+            <h2 style="font-size:1.35rem;font-weight:800;">Gestión de Licencias y Solicitudes</h2>
+          </div>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <button type="button" class="btn-back" onclick="nexoraAdminRefresh()">Actualizar</button>
+            <button type="button" class="btn-back" onclick="nexoraLogout()">Cerrar Sesión</button>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:1rem;">
+          <button type="button" class="btn-back" onclick="nexoraAdminFilter('todas')">Todas</button>
+          <button type="button" class="btn-back" onclick="nexoraAdminFilter('pendientes')">Pendientes</button>
+          <button type="button" class="btn-back" onclick="nexoraAdminFilter('por_vencer')">Por vencer (≤3 días)</button>
+          <button type="button" class="btn-back" onclick="nexoraAdminFilter('vencidas')">Vencidas</button>
+        </div>
+
+        <div id="admin-status" class="status-msg"></div>
+        <div id="admin-licenses-list" style="margin-top:1.1rem;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Supabase SDK v2 y lógica principal -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="app.js?v=20261211"></script>
+</body>
+</html>
