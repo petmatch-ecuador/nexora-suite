@@ -1,7 +1,7 @@
 // ============================================================================
-// NEXORA SUITE - APP.JS (OPTIMIZADO • 8 MÓDULOS + 2 PLANES + DEMO COMPLETA)
+// NEXORA SUITE - APP.JS (LISTO PARA PRODUCCIÓN Y VENTA • 8 MÓDULOS + 2 PLANES)
 // Administradora principal: nexoraec@yahoo.com
-// Cuenta de pruebas con todos los módulos activos: nexoraecpruebas@yahoo.com
+// Cuenta interna de pruebas con acceso completo: nexoraecpruebas@yahoo.com
 // ============================================================================
 
 (function () {
@@ -304,14 +304,13 @@
     }
   }
 
+  // Botón superior uniforme sin exponer etiquetas internas de prueba al cliente
   function updateHeaderSessionButton(user) {
     const loginBtn = document.getElementById("btn-top-login");
     if (!loginBtn) return;
     if (user && user.email) {
       if (isAdminEmail(user.email)) {
         loginBtn.textContent = "Panel Admin";
-      } else if (isSaasTestAdminEmail(user.email)) {
-        loginBtn.textContent = "Admin Pruebas (Full)";
       } else {
         loginBtn.textContent = "Mi Sistema";
       }
@@ -327,7 +326,6 @@
     syncSystemNavigationLock();
   }
 
-  // Espacio de datos aislado por cuenta: inicia vacío (0 registros) en cuentas nuevas/demo
   function getAccountStorageKey(email) {
     const norm = normalizeEmail(email || (currentDashboardState && currentDashboardState.email) || "invitado");
     return "nexora_suite_account_data_v3_" + encodeURIComponent(norm);
@@ -379,9 +377,6 @@
     return "https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=" + encodeURIComponent(payloadText);
   }
 
-  // ==========================================================================
-  // NAVEGACIÓN ENTRE VISTAS
-  // ==========================================================================
   window.nexoraGoView = function (viewId, options) {
     const opts = options || {};
 
@@ -470,9 +465,6 @@
     );
   };
 
-  // ==========================================================================
-  // COMPRA POR TRANSFERENCIA VÍA WHATSAPP
-  // ==========================================================================
   window.nexoraBuyWhatsApp = async function (event) {
     if (event) event.preventDefault();
     clearStatusMessage("compra-status");
@@ -565,9 +557,6 @@
     );
   };
 
-  // ==========================================================================
-  // DEMO COMPLETA DE 3 DÍAS
-  // ==========================================================================
   window.nexoraDemo = async function (event) {
     if (event) event.preventDefault();
     clearStatusMessage("demo-status");
@@ -690,9 +679,6 @@
     }
   };
 
-  // ==========================================================================
-  // ACTIVACIÓN DE LICENCIA
-  // ==========================================================================
   window.nexoraRegisterLicense = async function (event) {
     if (event) event.preventDefault();
     clearStatusMessage("registro-status");
@@ -791,9 +777,6 @@
     }
   };
 
-  // ==========================================================================
-  // RECUPERACIÓN DE CONTRASEÑA
-  // ==========================================================================
   window.nexoraForgotPassword = async function () {
     clearStatusMessage("login-status");
     const sb = getSupabaseClient();
@@ -878,9 +861,6 @@
     }
   };
 
-  // ==========================================================================
-  // SESIÓN AUTENTICADA Y RENDERIZADO DE LOS 8 MÓDULOS COMPLETOS
-  // ==========================================================================
   async function handleAuthenticatedUser(user) {
     if (!user) return;
     activeSystemUser = user;
@@ -904,7 +884,7 @@
     let licStatus = {
       ok: true,
       plan: saasTestAdmin ? "Plan Corporativo" : (meta.plan || "Demo Completa (3 Días)"),
-      codigo: saasTestAdmin ? "SAAS-PRUEBAS-FULL" : (meta.codigo_licencia || "Verificada"),
+      codigo: saasTestAdmin ? "NXR-FULL-ACCESS" : (meta.codigo_licencia || "Verificada"),
       estado: "activa",
       fecha_vencimiento: null,
       dias_restantes: null,
@@ -926,9 +906,9 @@
 
     renderClientDashboard({
       email: user.email,
-      clientName: saasTestAdmin ? "Pruebas Completas (nexoraecpruebas)" : (meta.nombre_cliente || user.email),
+      clientName: saasTestAdmin ? "Cuenta Operativa Completa" : (meta.nombre_cliente || user.email),
       plan: saasTestAdmin ? "Plan Corporativo" : (licStatus.plan || meta.plan || "Demo Completa (3 Días)"),
-      licenseCode: saasTestAdmin ? "SAAS-PRUEBAS-FULL" : (licStatus.codigo || meta.codigo_licencia || "Verificada"),
+      licenseCode: saasTestAdmin ? "NXR-FULL-ACCESS" : (licStatus.codigo || meta.codigo_licencia || "Verificada"),
       estado: licStatus.estado || "activa",
       fechaVencimiento: licStatus.fecha_vencimiento || null,
       diasRestantes: licStatus.dias_restantes,
@@ -1551,7 +1531,7 @@
     if (detailsEl) {
       detailsEl.innerHTML =
         "<div><strong>Usuario:</strong> " + escapeHtml(info.email) + "</div>" +
-        "<div><strong>Rol / Plan:</strong> " + escapeHtml(info.plan) + "</div>" +
+        "<div><strong>Plan:</strong> " + escapeHtml(info.plan) + "</div>" +
         "<div><strong>Código:</strong> " + escapeHtml(info.licenseCode) + "</div>" +
         "<div><strong>Vence:</strong> " + escapeHtml(formatDateShort(info.fechaVencimiento)) + "</div>";
     }
