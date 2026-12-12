@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Portal SaaS | Nexora Suite</title>
+  <title>Nexora Suite | Portal Ejecutivo para Funerarias</title>
   <meta name="robots" content="noindex, nofollow" />
   <style>
     *,
@@ -27,7 +27,7 @@
       --blue-hover: #1d4ed8;
       --green: #15803d;
       --green-hover: #166534;
-      --shadow-card: 0 8px 24px rgba(15, 23, 42, 0.06);
+      --shadow-card: 0 4px 16px rgba(15, 23, 42, 0.05);
       --radius: 12px;
     }
 
@@ -54,7 +54,7 @@
       padding: 0 1.25rem;
     }
 
-    /* Encabezado oscuro ejecutivo uniforme */
+    /* Encabezado ejecutivo uniforme */
     .topbar {
       position: sticky;
       top: 0;
@@ -129,7 +129,6 @@
       background: var(--blue-hover);
     }
 
-    /* Vistas y tarjetas del portal */
     .view-section {
       display: none;
     }
@@ -139,7 +138,7 @@
     }
 
     .portal-wrap {
-      max-width: 1120px;
+      max-width: 1140px;
       margin: 2rem auto 3.5rem;
       padding: 0 1.25rem;
     }
@@ -147,7 +146,7 @@
     .portal-card {
       background: var(--bg-card);
       border: 1px solid var(--border-color);
-      border-radius: 14px;
+      border-radius: var(--radius);
       padding: 1.75rem;
       box-shadow: var(--shadow-card);
     }
@@ -163,7 +162,7 @@
       color: #1d4ed8;
       font-size: 0.78rem;
       font-weight: 700;
-      padding: 0.3rem 0.8rem;
+      padding: 0.32rem 0.85rem;
       border-radius: 999px;
     }
 
@@ -173,20 +172,20 @@
 
     .form-group label {
       display: block;
-      font-size: 0.84rem;
+      font-size: 0.85rem;
       font-weight: 700;
-      color: #1e293b;
+      color: var(--text-main);
       margin-bottom: 0.35rem;
     }
 
     .form-group input,
     .form-group select {
       width: 100%;
-      padding: 0.62rem 0.78rem;
+      padding: 0.62rem 0.8rem;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
       font-size: 0.9rem;
-      color: #0f172a;
+      color: var(--text-main);
       background: #ffffff;
     }
 
@@ -232,8 +231,8 @@
       color: #ffffff;
       border: none;
       border-radius: 8px;
-      padding: 0.65rem 1.15rem;
-      font-size: 0.9rem;
+      padding: 0.62rem 1.15rem;
+      font-size: 0.88rem;
       font-weight: 700;
       cursor: pointer;
     }
@@ -247,8 +246,8 @@
       color: #ffffff;
       border: none;
       border-radius: 8px;
-      padding: 0.65rem 1.15rem;
-      font-size: 0.9rem;
+      padding: 0.62rem 1.15rem;
+      font-size: 0.88rem;
       font-weight: 700;
       cursor: pointer;
     }
@@ -258,25 +257,57 @@
     }
 
     .btn-back {
-      background: #f1f5f9;
-      color: #1e293b;
+      background: #ffffff;
+      color: var(--text-main);
       border: 1px solid #cbd5e1;
       border-radius: 8px;
-      padding: 0.55rem 0.95rem;
+      padding: 0.52rem 0.95rem;
       font-size: 0.84rem;
       font-weight: 700;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .btn-back:hover {
-      background: #e2e8f0;
+      background: var(--bg-alt);
+    }
+
+    /* Presentación ejecutiva homogénea del panel */
+    .exec-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      padding-bottom: 1.1rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .exec-meta-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.75rem;
+      margin-top: 1rem;
+      background: var(--bg-page);
+      padding: 0.85rem 1rem;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+
+    .exec-meta-bar strong {
+      color: var(--text-main);
     }
 
     .dashboard-layout {
       display: grid;
-      grid-template-columns: 270px 1fr;
+      grid-template-columns: 265px 1fr;
       gap: 1.35rem;
-      margin-top: 1.25rem;
+      margin-top: 1.35rem;
+      align-items: start;
     }
 
     @media (max-width: 860px) {
@@ -294,7 +325,7 @@
     .sidebar-modules {
       display: flex;
       flex-direction: column;
-      gap: 0.45rem;
+      gap: 0.5rem;
     }
 
     .sidebar-mod-btn {
@@ -304,14 +335,15 @@
       align-items: center;
       justify-content: space-between;
       gap: 0.5rem;
-      padding: 0.68rem 0.85rem;
-      border-radius: 8px;
-      border: 1px solid #e2e8f0;
-      background: #f8fafc;
-      color: #0f172a;
-      font-size: 0.84rem;
+      padding: 0.72rem 0.9rem;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      background: #ffffff;
+      color: var(--text-main);
+      font-size: 0.88rem;
       font-weight: 700;
       cursor: pointer;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
     }
 
     .sidebar-mod-btn.active {
@@ -325,16 +357,63 @@
     }
 
     .sidebar-mod-tag {
-      font-size: 0.68rem;
-      padding: 0.14rem 0.45rem;
+      font-size: 0.7rem;
+      padding: 0.16rem 0.5rem;
       border-radius: 999px;
-      background: #e2e8f0;
-      color: #334155;
+      background: #f1f5f9;
+      color: var(--text-muted);
+      font-weight: 700;
     }
 
     .sidebar-mod-btn.active .sidebar-mod-tag {
       background: #dbeafe;
       color: #1d4ed8;
+    }
+
+    .exec-workspace-panel {
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      background: #ffffff;
+      box-shadow: var(--shadow-card);
+    }
+
+    .exec-module-summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.85rem;
+      margin: 1rem 0 1.25rem;
+    }
+
+    .exec-highlight-card {
+      background: var(--bg-page);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 0.95rem 1rem;
+    }
+
+    .exec-highlight-card small {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text-light);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-bottom: 0.25rem;
+    }
+
+    .exec-highlight-card strong {
+      display: block;
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .exec-highlight-card span {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 0.15rem;
     }
 
     .workspace-grid-2 {
@@ -357,12 +436,12 @@
     }
 
     .saved-list-item {
-      border: 1px solid #e2e8f0;
-      background: #f8fafc;
-      border-radius: 8px;
-      padding: 0.75rem 0.9rem;
-      margin-top: 0.55rem;
-      font-size: 0.84rem;
+      border: 1px solid var(--border-color);
+      background: var(--bg-page);
+      border-radius: 10px;
+      padding: 0.8rem 0.95rem;
+      margin-top: 0.6rem;
+      font-size: 0.86rem;
     }
 
     .kpi-grid {
@@ -373,29 +452,29 @@
     }
 
     .kpi-card {
-      border: 1px solid #e2e8f0;
-      background: #f8fafc;
-      border-radius: 8px;
-      padding: 0.85rem;
+      border: 1px solid var(--border-color);
+      background: var(--bg-page);
+      border-radius: 10px;
+      padding: 0.9rem;
     }
 
     .kpi-card small {
       display: block;
-      font-size: 0.75rem;
-      color: #64748b;
+      font-size: 0.76rem;
+      color: var(--text-light);
       margin-bottom: 0.25rem;
     }
 
     .kpi-card strong {
       font-size: 1.15rem;
       font-weight: 800;
-      color: #0f172a;
+      color: var(--text-main);
     }
   </style>
 </head>
 <body>
 
-  <!-- Encabezado oscuro ejecutivo uniforme -->
+  <!-- Encabezado ejecutivo uniforme -->
   <header class="topbar">
     <div class="container topbar-inner">
       <a href="index.html" class="brand">NEXORA SUITE</a>
@@ -417,9 +496,9 @@
   <main id="view-principal" class="view-section">
     <div class="portal-wrap">
       <div class="portal-card" style="text-align:center;">
-        <span class="pill-tag" style="margin-bottom:0.75rem;">Plataforma SaaS en la Nube para Funerarias</span>
-        <h1 style="font-size:1.75rem;font-weight:900;margin-bottom:0.6rem;">Nexora Suite • Portal de Acceso</h1>
-        <p style="color:#475569;max-width:620px;margin:0 auto 1.25rem;">
+        <span class="pill-tag" style="margin-bottom:0.75rem;">Software Especializado para Agencias Funerarias</span>
+        <h1 style="font-size:1.85rem;font-weight:900;margin-bottom:0.6rem;">Nexora Suite • Portal de Acceso</h1>
+        <p style="color:#475569;max-width:620px;margin:0 auto 1.35rem;">
           Inicia sesión en tu cuenta, activa tu licencia aprobada o crea tu prueba gratuita de 3 días.
         </p>
         <div style="display:flex;justify-content:center;gap:0.75rem;flex-wrap:wrap;">
@@ -602,26 +681,26 @@
     </div>
   </section>
 
-  <!-- Vista Dashboard Operativo (8 Módulos) -->
+  <!-- Vista Panel Ejecutivo (8 Módulos) -->
   <section id="view-dashboard" class="view-section">
     <div class="portal-wrap">
       <div class="portal-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;padding-bottom:1rem;border-bottom:1px solid #e2e8f0;">
+        <div class="exec-header">
           <div>
-            <span id="user-plan-badge" class="pill-tag" style="margin-bottom:0.35rem;">Plan Activo</span>
-            <h2 id="user-welcome-text" style="font-size:1.3rem;font-weight:800;">Panel Operativo</h2>
+            <span id="user-plan-badge" class="pill-tag" style="margin-bottom:0.4rem;">Plan Activo</span>
+            <h2 id="user-welcome-text" style="font-size:1.45rem;font-weight:900;">Panel Ejecutivo</h2>
           </div>
           <button type="button" class="btn-back" onclick="nexoraLogout()">Cerrar Sesión</button>
         </div>
 
         <div id="client-expiration-alert" class="status-msg"></div>
 
-        <div id="user-license-details" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.6rem;font-size:0.84rem;color:#334155;margin-top:0.9rem;background:#f8fafc;padding:0.75rem 0.9rem;border-radius:8px;border:1px solid #e2e8f0;"></div>
-        <p id="user-plan-limits-text" style="font-size:0.84rem;color:#475569;margin-top:0.65rem;"></p>
+        <div id="user-license-details" class="exec-meta-bar"></div>
+        <p id="user-plan-limits-text" style="font-size:0.86rem;color:#475569;margin-top:0.75rem;"></p>
 
         <div class="dashboard-layout">
           <aside id="user-modules-sidebar" class="sidebar-modules" aria-label="Módulos del sistema"></aside>
-          <div id="module-workspace-box" style="border:1px solid #e2e8f0;border-radius:10px;padding:1.25rem;background:#ffffff;"></div>
+          <div id="module-workspace-box" class="exec-workspace-panel"></div>
         </div>
       </div>
     </div>
@@ -631,21 +710,21 @@
   <section id="view-admin" class="view-section">
     <div class="portal-wrap">
       <div class="portal-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;padding-bottom:1rem;border-bottom:1px solid #e2e8f0;">
+        <div class="exec-header">
           <div>
-            <span class="pill-tag" style="margin-bottom:0.35rem;">Administración General</span>
-            <h2 style="font-size:1.35rem;font-weight:800;">Gestión de Licencias y Solicitudes</h2>
+            <span class="pill-tag" style="margin-bottom:0.4rem;">Administración General</span>
+            <h2 style="font-size:1.45rem;font-weight:900;">Control de Licencias y Activación por Pago</h2>
           </div>
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-            <button type="button" class="btn-back" onclick="nexoraAdminRefresh()">Actualizar</button>
+            <button type="button" class="btn-back" onclick="nexoraAdminRefresh()">Actualizar Lista</button>
             <button type="button" class="btn-back" onclick="nexoraLogout()">Cerrar Sesión</button>
           </div>
         </div>
 
-        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:1rem;">
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:1.1rem;">
           <button type="button" class="btn-back" onclick="nexoraAdminFilter('todas')">Todas</button>
-          <button type="button" class="btn-back" onclick="nexoraAdminFilter('pendientes')">Pendientes</button>
-          <button type="button" class="btn-back" onclick="nexoraAdminFilter('por_vencer')">Por vencer (≤3 días)</button>
+          <button type="button" class="btn-back" onclick="nexoraAdminFilter('pendientes')">Pendientes de pago</button>
+          <button type="button" class="btn-back" onclick="nexoraAdminFilter('por_vencer')">Por vencer (≤ 3 días)</button>
           <button type="button" class="btn-back" onclick="nexoraAdminFilter('vencidas')">Vencidas</button>
         </div>
 
