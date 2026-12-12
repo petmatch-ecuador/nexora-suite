@@ -29,8 +29,8 @@
       --border-color: #e2e8f0;
       --blue: #2563eb;
       --blue-hover: #1d4ed8;
-      --green: #16a34a;
-      --green-hover: #15803d;
+      --green: #15803d;
+      --green-hover: #166534;
       --shadow-card: 0 4px 16px rgba(15, 23, 42, 0.05);
       --radius: 12px;
     }
@@ -58,7 +58,7 @@
       padding: 0 1.25rem;
     }
 
-    /* Encabezado oscuro igual al estilo de app.html */
+    /* Encabezado superior */
     .topbar {
       position: sticky;
       top: 0;
@@ -147,6 +147,18 @@
       padding: 0.35rem 0.9rem;
       border-radius: 999px;
       margin-bottom: 1.1rem;
+    }
+
+    .pill-tag-muted {
+      display: inline-block;
+      background: #e2e8f0;
+      color: #334155;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      padding: 0.3rem 0.75rem;
+      border-radius: 6px;
+      margin-bottom: 0.85rem;
     }
 
     .hero-centered h1 {
@@ -262,7 +274,7 @@
     .plans-2 {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      max-width: 840px;
+      max-width: 880px;
       margin: 0 auto;
       gap: 1.4rem;
     }
@@ -344,28 +356,99 @@
       background: var(--blue-hover);
     }
 
-    .demo-strip {
-      max-width: 840px;
-      margin: 1.5rem auto 0;
+    /* Solución personalizada a medida */
+    .custom-box {
+      max-width: 880px;
+      margin: 2rem auto 0;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 1.75rem;
+      box-shadow: var(--shadow-card);
+    }
+
+    .custom-box h3 {
+      font-size: 1.35rem;
+      font-weight: 800;
+      line-height: 1.25;
+      color: var(--text-main);
+      margin-bottom: 0.6rem;
+    }
+
+    .custom-box p.custom-desc {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      margin-bottom: 1.1rem;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .chip-item {
       background: var(--bg-card);
       border: 1px solid #cbd5e1;
-      border-radius: var(--radius);
-      padding: 1.2rem 1.4rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      flex-wrap: wrap;
+      color: #1e293b;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 0.38rem 0.78rem;
+      border-radius: 8px;
     }
 
-    .demo-strip h3 {
-      font-size: 1rem;
+    .custom-quote-label {
+      font-size: 0.92rem;
       font-weight: 800;
-      margin-bottom: 0.2rem;
+      color: var(--text-main);
+      margin-bottom: 0.15rem;
     }
 
-    .demo-strip p {
+    .custom-quote-sub {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+    }
+
+    /* Nota activación controlada por pago */
+    .payment-note {
+      max-width: 880px;
+      margin: 1.5rem auto 0;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 0.95rem 1.25rem;
+      text-align: center;
       font-size: 0.86rem;
+      color: #1e3a8a;
+    }
+
+    /* FAQ */
+    .faq-list {
+      max-width: 880px;
+      margin: 0 auto;
+      display: grid;
+      gap: 0.9rem;
+    }
+
+    .faq-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 1.15rem 1.35rem;
+      box-shadow: var(--shadow-card);
+    }
+
+    .faq-card h3 {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 0.35rem;
+    }
+
+    .faq-card p {
+      font-size: 0.88rem;
       color: var(--text-muted);
     }
 
@@ -498,31 +581,65 @@
         </div>
       </div>
 
-      <div class="demo-strip">
-        <div>
-          <h3>Prueba Gratuita de 3 Días (8 Módulos Activos)</h3>
-          <p>Registra tu cuenta demo con los 8 módulos habilitados y entorno limpio para probar.</p>
+      <!-- Solución Personalizada a Medida -->
+      <div class="custom-box">
+        <span class="pill-tag-muted">SOLUCIÓN PERSONALIZADA A MEDIDA</span>
+        <h3>¿Necesitas módulos o funciones diseñadas exclusivamente para tu funeraria?</h3>
+        <p class="custom-desc">
+          Adaptamos <strong>Nexora Suite</strong> a la operación exacta de tu empresa. Desarrollamos funcionalidades
+          adicionales en base a tu necesidad operativa, volumen de servicios y reglas internas (con inversión
+          adicional según alcance).
+        </p>
+
+        <div class="chip-row">
+          <span class="chip-item">Parques memoriales y crematorios</span>
+          <span class="chip-item">Convenios y aseguradoras</span>
+          <span class="chip-item">Reportes gerenciales a medida</span>
+          <span class="chip-item">Integraciones y migración histórica</span>
         </div>
-        <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
-          <a href="app.html?modo=demo" class="btn-cta-blue">Crear Demo Gratis</a>
-          <a href="app.html?modo=activar" class="btn-plan-outline" style="margin-top:0;">Activar Licencia</a>
-        </div>
+
+        <div class="custom-quote-label">Cotización según requerimiento</div>
+        <div class="custom-quote-sub">Evaluamos tu necesidad sin compromiso</div>
+
+        <a href="https://wa.me/593999140028?text=Hola%2C%20deseo%20solicitar%20una%20cotizaci%C3%B3n%20a%20medida%20para%20Nexora%20Suite." target="_blank" rel="noopener noreferrer" class="btn-cta-green">Solicitar Cotización a Medida</a>
+      </div>
+
+      <!-- Nota de activación controlada por pago -->
+      <div class="payment-note">
+        <strong>Activación controlada por pago:</strong> La creación de una nueva empresa se habilita una vez confirmada la
+        transferencia bancaria directa (local o internacional) por WhatsApp y activado tu código de licencia. La demo
+        gratuita dura máximo 3 días (72 horas) con borrado automático de datos.
       </div>
     </div>
   </section>
 
+  <!-- Preguntas Frecuentes -->
   <section id="faq" class="sec">
-    <div class="container" style="max-width:820px;">
+    <div class="container">
       <div class="sec-title">
-        <h2>Preguntas Frecuentes</h2>
+        <h2>Preguntas Frecuentes sobre Nexora Suite</h2>
       </div>
-      <div class="info-card" style="margin-bottom:0.9rem;">
-        <h3>¿Cómo funciona la Demo Gratuita de 3 días?</h3>
-        <p>Te da acceso durante 3 días a los 8 módulos del sistema con un espacio limpio para cargar tus propios registros de prueba.</p>
-      </div>
-      <div class="info-card">
-        <h3>¿Cómo activo mi plan luego del pago?</h3>
-        <p>Generas la solicitud en Comprar Plan, envías tu comprobante por WhatsApp al +593 999 140 028 y, una vez aprobada, activas tu acceso con el código recibido.</p>
+
+      <div class="faq-list">
+        <article class="faq-card">
+          <h3>¿Cómo se crea una empresa nueva en el sistema?</h3>
+          <p>Tras coordinar el pago por transferencia bancaria directa por WhatsApp, se habilita el código de licencia y al registrarse en la aplicación se activa tu cuenta para ingresar al sistema.</p>
+        </article>
+
+        <article class="faq-card">
+          <h3>¿Cuánto dura la prueba demo y qué ocurre al terminar?</h3>
+          <p>El entorno de demostración dura máximo 3 días (72 horas) desde su inicio. Al vencer el plazo, el acceso caduca y se eliminan automáticamente todos los registros creados en la prueba.</p>
+        </article>
+
+        <article class="faq-card">
+          <h3>¿Pueden desarrollar funciones especiales para nuestra agencia?</h3>
+          <p>Sí. Si tu funeraria requiere flujos especiales, control de parques memoriales, convenios corporativos o reportes propios, cotizamos y desarrollamos el módulo en base a tu necesidad.</p>
+        </article>
+
+        <article class="faq-card">
+          <h3>¿Necesito instalar algún programa en las computadoras de la funeraria?</h3>
+          <p>No. Nexora Suite funciona 100% en la nube. Puedes ingresar desde cualquier navegador en computadora, tablet o teléfono celular con tu usuario y contraseña.</p>
+        </article>
       </div>
     </div>
   </section>
