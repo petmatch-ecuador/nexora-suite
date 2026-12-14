@@ -380,6 +380,31 @@
     return "https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=" + encodeURIComponent(payloadText);
   }
 
+  async function blockInactiveOrExpiredSession(email, reasonMessage) {
+    const sb = getSupabaseClient();
+    activeSystemUser = null;
+    currentDashboardState = null;
+
+    try {
+      if (sb) await sb.auth.signOut();
+      sessionStorage.removeItem(NEXORA_CONFIG.SESSION_STORAGE_KEY);
+    } catch (_) {}
+
+    updateHeaderSessionButton(null);
+    window.nexoraGoView("view-login");
+
+    const loginEmail = document.getElementById("login-correo");
+    const loginPass = document.getElementById("login-password");
+    if (loginEmail && email) loginEmail.value = email;
+    if (loginPass) loginPass.value = "";
+
+    showStatusMessage(
+      "login-status",
+      reasonMessage || "Tu período de prueba o licencia ha vencido o está inactiva. Contacta por WhatsApp para contratar un plan.",
+      "error"
+    );
+  }
+
   window.nexoraGoView = function (viewId, options) {
     const opts = options || {};
 
@@ -839,17 +864,16 @@
 
   async function handleAuthenticatedUser(user) {
     if (!user) return;
-    activeSystemUser = user;
     const sb = getSupabaseClient();
 
-    try {
-      sessionStorage.setItem(
-        NEXORA_CONFIG.SESSION_STORAGE_KEY,
-        JSON.stringify({ uid: user.id, email: user.email })
-      );
-    } catch (_) {}
-
     if (isAdminEmail(user.email)) {
+      activeSystemUser = user;
+      try {
+        sessionStorage.setItem(
+          NEXORA_CONFIG.SESSION_STORAGE_KEY,
+          JSON.stringify({ uid: user.id, email: user.email })
+        );
+      } catch (_) {}
       await window.nexoraOpenAdminPanel();
       return;
     }
@@ -872,13 +896,34 @@
         const rpcLic = await sb.rpc("nexora_estado_licencia_cliente", {
           p_correo: user.email
         });
-        if (!rpcLic.error && rpcLic.data && rpcLic.data.ok) {
+        if (!rpcLic.error && rpcLic.data) {
           licStatus = rpcLic.data;
         }
       } catch (e) {
         console.warn("No se pudo verificar estado de licencia:", e);
       }
     }
+
+    const estadoLic = String(licStatus.estado || "").toLowerCase();
+    const isExpiredByDate =
+      Boolean(licStatus.fecha_vencimiento) &&
+      new Date(licStatus.fecha_vencimiento).getTime() <= Date.now();
+
+    if (!saasTestAdmin && (licStatus.ok === false || estadoLic === "vencida" || estadoLic === "inactiva" || isExpiredByDate)) {
+      await blockInactiveOrExpiredSession(
+        user.email,
+        "Tu demo o licencia para " + user.email + " se encuentra vencida o inactiva. Comunícate por WhatsApp para activar un plan."
+      );
+      return;
+    }
+
+    activeSystemUser = user;
+    try {
+      sessionStorage.setItem(
+        NEXORA_CONFIG.SESSION_STORAGE_KEY,
+        JSON.stringify({ uid: user.id, email: user.email })
+      );
+    } catch (_) {}
 
     renderClientDashboard({
       email: user.email,
@@ -1707,7 +1752,20 @@
 
     if (sb) {
       const existing = await sb.auth.getSession();
-      updateHeaderSessionButton(existing?.data?.session?.user || null);
+      const existingUser = existing?.data?.session?.user || null;
+      updateHeaderSessionButton(existingUser);
+      if (existingUser && !isAdminEmail(existingUser.email) && !isSaasTestAdminEmail(existingUser.email)) {
+        const rpcLic = await sb.rpc("nexora_estado_licencia_cliente", { p_correo: existingUser.email });
+        const st = String(rpcLic?.data?.estado || "").toLowerCase();
+        const exp = Boolean(rpcLic?.data?.fecha_vencimiento) && new Date(rpcLic.data.fecha_vencimiento).getTime() <= Date.now();
+        if (rpcLic?.data?.ok === false || st === "vencida" || st === "inactiva" || exp) {
+          await blockInactiveOrExpiredSession(
+            existingUser.email,
+            "Tu demo o licencia para " + existingUser.email + " se encuentra vencida o inactiva."
+          );
+          return;
+        }
+      }
     }
 
     if (modo === "login") { window.nexoraOpenLoginView(); return; }
