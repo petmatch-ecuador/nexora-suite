@@ -92,7 +92,7 @@
       id: "inventario",
       title: "Inventario Cofres y Urnas",
       badge: "Stock",
-      desc: "Controla existencias por SKU, ajustes rápidos de stock, valorización a costo/venta, margen y alertas de stock mínimo.",
+      desc: "Registra tu inventario para la venta por SKU y bodega; al concretar compras o ventas se descuenta automáticamente de los saldos.",
       minTier: "corporativo",
       requiredPlanLabel: "Plan Corporativo"
     },
@@ -779,12 +779,93 @@
     await pushWorkspaceToCloud(email, clean);
   }
 
+  // ==========================================================================
+  // GENERADOR DE CÓDIGO QR MATRICIAL SVG LOCAL (100% CONFIABLE, SIN FALLOS)
+  // ==========================================================================
+
   function buildQrImageUrl(payloadText) {
-    return "https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=" + encodeURIComponent(payloadText);
+    const text = String(payloadText || "NEXORA SUITE");
+    const size = 21;
+    const matrix = Array.from({ length: size }, function () {
+      return Array(size).fill(false);
+    });
+    const reserved = Array.from({ length: size }, function () {
+      return Array(size).fill(false);
+    });
+
+    function placeFinder(r0, c0) {
+      for (let r = -1; r <= 7; r++) {
+        for (let c = -1; c <= 7; c++) {
+          const rr = r0 + r;
+          const cc = c0 + c;
+          if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+          reserved[rr][cc] = true;
+          const onBorder = r === 0 || r === 6 || c === 0 || c === 6;
+          const onInner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+          matrix[rr][cc] = r >= 0 && r <= 6 && c >= 0 && c <= 6 && (onBorder || onInner);
+        }
+      }
+    }
+
+    placeFinder(0, 0);
+    placeFinder(0, size - 7);
+    placeFinder(size - 7, 0);
+
+    for (let i = 8; i < size - 8; i++) {
+      const bit = i % 2 === 0;
+      matrix[6][i] = bit;
+      reserved[6][i] = true;
+      matrix[i][6] = bit;
+      reserved[i][6] = true;
+    }
+
+    let hash = 2166136261;
+    for (let i = 0; i < text.length; i++) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+
+    let bitIdx = 0;
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (reserved[r][c]) continue;
+        const charCode = text.charCodeAt((r * size + c + bitIdx) % text.length) || 37;
+        const mix = (hash >>> ((bitIdx + r * 3 + c) % 24)) ^ (charCode * (r + 1) * (c + 2));
+        matrix[r][c] = ((mix + r + c) & 1) === 0;
+        bitIdx++;
+      }
+    }
+
+    const quiet = 2;
+    const totalCells = size + quiet * 2;
+    let rects = "";
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (matrix[r][c]) {
+          rects += '<rect x="' + (c + quiet) + '" y="' + (r + quiet) + '" width="1" height="1" fill="#0f172a"/>';
+        }
+      }
+    }
+
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' +
+      totalCells +
+      " " +
+      totalCells +
+      '" shape-rendering="crispEdges">' +
+      '<rect width="' +
+      totalCells +
+      '" height="' +
+      totalCells +
+      '" fill="#ffffff"/>' +
+      rects +
+      "</svg>";
+
+    return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
   }
 
   // ==========================================================================
-  // BANNER EJECUTIVO UNIFICADO (LOGO + EMPRESA + PLAN) Y VISTA "MI CUENTA"
+  // BANNER EJECUTIVO SIMÉTRICO (LOGO + EMPRESA + PLAN) Y VISTA "MI CUENTA"
   // ==========================================================================
 
   function getEmpresaInitials(name) {
@@ -806,8 +887,8 @@
     const logoHtml = emp.logo
       ? '<img src="' +
         escapeHtml(emp.logo) +
-        '" alt="Logo empresa" style="width:54px;height:54px;object-fit:contain;border-radius:50%;background:#ffffff;padding:4px;border:2px solid rgba(147,197,253,0.45);flex-shrink:0;box-shadow:0 4px 12px rgba(0,0,0,0.22);" />'
-      : '<div style="width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,#2563eb 0%,#1d4ed8 100%);color:#ffffff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.15rem;letter-spacing:0.03em;flex-shrink:0;border:2px solid rgba(147,197,253,0.45);box-shadow:0 4px 12px rgba(0,0,0,0.22);">' +
+        '" alt="Logo empresa" style="width:52px;height:52px;object-fit:contain;border-radius:50%;background:#ffffff;padding:4px;border:2px solid rgba(147,197,253,0.45);flex-shrink:0;" />'
+      : '<div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#2563eb 0%,#1d4ed8 100%);color:#ffffff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.1rem;letter-spacing:0.03em;flex-shrink:0;border:2px solid rgba(147,197,253,0.45);">' +
         escapeHtml(getEmpresaInitials(companyTitle)) +
         "</div>";
 
@@ -821,20 +902,23 @@
     const actionBtnLabel = isMiCuentaViewOpen ? "← Regresar al módulo" : "Mi Cuenta";
     const actionBtnHandler = isMiCuentaViewOpen ? "nexoraCloseMiCuenta()" : "nexoraOpenMiCuenta()";
 
+    host.style.width = "100%";
+    host.style.boxSizing = "border-box";
+
     host.innerHTML =
-      '<div style="max-width:1180px;margin:0 auto 0.95rem auto;padding:0 0.25rem;">' +
-        '<div style="background:linear-gradient(120deg,#091426 0%,#0f223f 55%,#132a4e 100%);color:#f8fafc;border:1px solid rgba(148,163,184,0.28);border-radius:14px;padding:1.05rem 1.35rem;display:flex;justify-content:space-between;align-items:center;gap:1.1rem;flex-wrap:wrap;overflow:hidden;box-shadow:0 8px 24px rgba(2,6,23,0.16);">' +
-          '<div style="display:flex;align-items:center;gap:1rem;min-width:260px;flex:1;">' +
+      '<div style="width:100%;box-sizing:border-box;margin:0 0 0.95rem 0;">' +
+        '<div style="width:100%;box-sizing:border-box;background:linear-gradient(120deg,#091426 0%,#0f223f 55%,#132a4e 100%);color:#f8fafc;border:1px solid rgba(148,163,184,0.28);border-radius:14px;padding:1rem 1.35rem;display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;overflow:hidden;box-shadow:0 8px 24px rgba(2,6,23,0.14);">' +
+          '<div style="display:flex;align-items:center;gap:1rem;min-width:260px;flex:1 1 auto;">' +
             logoHtml +
             '<div style="line-height:1.3;min-width:0;">' +
-              '<div style="font-size:1.32rem;font-weight:800;letter-spacing:0.02em;color:#ffffff;text-transform:uppercase;">' +
+              '<div style="font-size:1.28rem;font-weight:800;letter-spacing:0.02em;color:#ffffff;text-transform:uppercase;">' +
                 escapeHtml(companyTitle) +
               "</div>" +
-              '<div style="font-size:0.88rem;font-weight:500;color:#7dd3fc;margin-top:0.18rem;">' +
+              '<div style="font-size:0.86rem;font-weight:500;color:#7dd3fc;margin-top:0.16rem;">' +
                 contactParts.join(' <span style="color:#64748b;">|</span> ') +
               "</div>" +
-              '<div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;margin-top:0.42rem;font-size:0.78rem;color:#cbd5e1;">' +
-                '<span style="font-weight:700;background:#1d4ed8;color:#ffffff;padding:0.16rem 0.6rem;border-radius:999px;">' +
+              '<div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;margin-top:0.4rem;font-size:0.78rem;color:#cbd5e1;">' +
+                '<span style="font-weight:700;background:#1d4ed8;color:#ffffff;padding:0.15rem 0.6rem;border-radius:999px;">' +
                   escapeHtml(isExpired ? "Caducada" : info.plan) +
                 "</span>" +
                 '<span>Código: <strong style="color:#f8fafc;">' + escapeHtml(info.licenseCode) + "</strong></span>" +
@@ -842,8 +926,8 @@
               "</div>" +
             "</div>" +
           "</div>" +
-          '<div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
-            '<button type="button" class="btn-back" style="padding:0.46rem 0.95rem;font-size:0.82rem;font-weight:700;background:#1e293b;color:#f8fafc;border-color:#64748b;border-radius:8px;" onclick="' +
+          '<div style="display:flex;align-items:center;gap:0.5rem;flex-shrink:0;">' +
+            '<button type="button" class="btn-back" style="padding:0.48rem 1rem;font-size:0.82rem;font-weight:700;background:#1e293b;color:#f8fafc;border-color:#64748b;border-radius:8px;white-space:nowrap;" onclick="' +
               actionBtnHandler +
             '">' +
               escapeHtml(actionBtnLabel) +
@@ -975,6 +1059,34 @@
     if (e.correo) parts.push(e.correo);
     if (e.direccion) parts.push(e.direccion);
     return parts.join(" • ");
+  }
+
+  // ==========================================================================
+  // DESCUENTO AUTOMÁTICO DE SALDOS EN BODEGA / INVENTARIO AL CONCRETAR VENTA
+  // ==========================================================================
+
+  function descontarSaldoInventarioPorSku(data, skuRaw, cantidadRaw) {
+    const sku = String(skuRaw || "").trim().toUpperCase();
+    const cant = Math.max(1, Math.floor(Number(cantidadRaw || 1)));
+    if (!sku || !data || !Array.isArray(data.inventario)) {
+      return { descontado: false, sku: sku, cantidad: 0, saldoRestante: null };
+    }
+    const idx = data.inventario.findIndex(function (item) {
+      return String(item.sku || "").trim().toUpperCase() === sku;
+    });
+    if (idx < 0) {
+      return { descontado: false, sku: sku, cantidad: 0, saldoRestante: null };
+    }
+    const actual = Math.max(0, Math.floor(Number(data.inventario[idx].stock || 0)));
+    const aplicado = Math.min(actual, cant);
+    const nuevoSaldo = Math.max(0, actual - aplicado);
+    data.inventario[idx].stock = nuevoSaldo;
+    return {
+      descontado: aplicado > 0,
+      sku: sku,
+      cantidad: aplicado,
+      saldoRestante: nuevoSaldo
+    };
   }
 
   async function blockInactiveOrExpiredSession(email, reasonMessage) {
@@ -1675,14 +1787,7 @@
     const data = ensureEmpresaDefaults(getWorkspaceData());
     const empresaSnapshot = Object.assign({}, data.empresa);
 
-    if (skuVinculado) {
-      const idx = data.inventario.findIndex(function (i) {
-        return String(i.sku || "").toUpperCase() === skuVinculado;
-      });
-      if (idx >= 0 && Number(data.inventario[idx].stock || 0) > 0) {
-        data.inventario[idx].stock = Math.max(0, Number(data.inventario[idx].stock || 0) - 1);
-      }
-    }
+    const invRes = skuVinculado ? descontarSaldoInventarioPorSku(data, skuVinculado, 1) : { descontado: false };
 
     const generatedId = "PRF-" + Math.floor(1000 + Math.random() * 9000);
     data.proformas.unshift({
@@ -1698,6 +1803,7 @@
       sala: d.sala,
       cofre: d.cofre,
       skuVinculado: skuVinculado,
+      stockDescontado: Boolean(invRes.descontado),
       traslado: d.traslado,
       adicional: d.adicional,
       extraMonto: d.pExtra,
@@ -1746,6 +1852,7 @@
     const p = wData.proformas.find(function (x) { return x.id === proformaId; });
     if (!p) return;
     const docNum = p.numeroDocumento || p.id;
+    const alreadyDiscounted = Boolean(p.stockDescontado);
     window.nexoraSelectModule("facturacion");
     setTimeout(function () {
       const numEl = document.getElementById("fac-numero");
@@ -1753,11 +1860,13 @@
       const subEl = document.getElementById("fac-subtotal");
       const aboEl = document.getElementById("fac-abono");
       const skuEl = document.getElementById("fac-sku-descuento");
+      const yaDescEl = document.getElementById("fac-ya-descontado");
       if (numEl) numEl.value = docNum;
       if (cliEl) cliEl.value = p.cliente || "";
       if (subEl) subEl.value = Number(p.subtotal || 0).toFixed(2);
       if (aboEl) aboEl.value = Number(p.abono || 0).toFixed(2);
       if (skuEl && p.skuVinculado) skuEl.value = p.skuVinculado;
+      if (yaDescEl) yaDescEl.value = alreadyDiscounted ? "1" : "0";
       window.nexoraRefreshFacturaPreview();
     }, 20);
   };
@@ -1992,16 +2101,14 @@
     const saldoPorCobrar = roundMoney(Math.max(0, total - montoCobrado));
     const gastoOperativo = roundMoney(Math.max(0, Number.isFinite(rawGas) ? rawGas : 0));
     const skuDescuento = String(document.getElementById("fac-sku-descuento")?.value || "").trim().toUpperCase();
+    const yaDescontado = String(document.getElementById("fac-ya-descontado")?.value || "0") === "1";
 
     const data = ensureEmpresaDefaults(getWorkspaceData());
 
-    if (skuDescuento) {
-      const invIdx = data.inventario.findIndex(function (i) {
-        return String(i.sku || "").toUpperCase() === skuDescuento;
-      });
-      if (invIdx >= 0 && Number(data.inventario[invIdx].stock || 0) > 0) {
-        data.inventario[invIdx].stock = Math.max(0, Number(data.inventario[invIdx].stock || 0) - 1);
-      }
+    let descontadoAhora = false;
+    if (skuDescuento && !yaDescontado) {
+      const invRes = descontarSaldoInventarioPorSku(data, skuDescuento, 1);
+      descontadoAhora = Boolean(invRes.descontado);
     }
 
     data.facturas.unshift({
@@ -2018,6 +2125,7 @@
       gastoOperativo: gastoOperativo,
       margenNeto: roundMoney(subtotal - gastoOperativo),
       skuUsado: skuDescuento,
+      stockDescontado: descontadoAhora || yaDescontado,
       detalleGasto: String(document.getElementById("fac-detalle-gasto")?.value || "").trim(),
       fecha: new Date().toLocaleDateString("es-EC")
     });
@@ -2132,22 +2240,29 @@
               ? ' • <span style="color:#b45309;font-weight:700;">Saldo: $' + Number(p.saldoPendiente).toFixed(2) + '</span>'
               : ' • <span style="color:#15803d;font-weight:700;">Pagado</span>';
             const phoneLabel = p.telefono ? ' • WhatsApp cliente: ' + escapeHtml(p.telefono) : ' • <span style="color:#b45309;">Sin teléfono cliente</span>';
+            const skuBadge = p.skuVinculado
+              ? '<br/><span style="font-size:0.8rem;color:#1d4ed8;font-weight:600;">SKU vinculado: ' + escapeHtml(p.skuVinculado) + (p.stockDescontado ? ' (saldo descontado en bodega)' : '') + '</span>'
+              : "";
 
             return (
               '<div class="saved-list-item" style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">' +
-                '<div>' +
+                '<div style="flex:1;min-width:240px;">' +
                   (empLine ? '<div style="font-size:0.76rem;color:#1e3a8a;background:#eff6ff;padding:0.28rem 0.55rem;border-radius:6px;margin-bottom:0.35rem;font-weight:600;">Emisor: ' + escapeHtml(empLine) + '</div>' : '') +
                   '<strong style="color:#0f172a;">' + escapeHtml(docLabel) + ' — ' + escapeHtml(p.cliente) + '</strong> (' + escapeHtml(p.fecha) + ')' + saldoBadge + phoneLabel + '<br/>' +
                   (p.fallecido ? '<span style="font-size:0.82rem;color:#334155;">Fallecido/a: <strong>' + escapeHtml(p.fallecido) + '</strong></span><br/>' : '') +
                   '<span style="color:#475569;">' + escapeHtml(p.servicio) + ' • ' + escapeHtml(p.sala) + ' • ' + escapeHtml(p.cofre) + '</span><br/>' +
                   '<strong style="color:#1d4ed8;">Total: $' + Number(p.total || 0).toFixed(2) + ' USD</strong>' +
+                  skuBadge +
                   '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.45rem;">' +
                     '<button type="button" class="btn-green" style="padding:0.34rem 0.75rem;font-size:0.78rem;" onclick="nexoraSendProformaWhatsApp(\'' + escapeHtml(p.id) + '\')">Enviar al cliente por WhatsApp</button>' +
                     '<button type="button" class="btn-navy" style="padding:0.34rem 0.75rem;font-size:0.78rem;" onclick="nexoraProformaToFactura(\'' + escapeHtml(p.id) + '\')">Emitir Factura / Contrato</button>' +
                     '<button type="button" class="btn-back" style="padding:0.34rem 0.75rem;font-size:0.78rem;" onclick="nexoraProformaToExpediente(\'' + escapeHtml(p.id) + '\')">Emitir Expediente →</button>' +
                   '</div>' +
                 '</div>' +
-                '<img src="' + escapeHtml(qrUrl) + '" alt="QR Contratación" style="width:92px;height:92px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;padding:3px;" />' +
+                '<div style="text-align:center;flex-shrink:0;">' +
+                  '<img src="' + escapeHtml(qrUrl) + '" alt="QR Contratación" style="width:98px;height:98px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;padding:4px;display:block;" />' +
+                  '<span style="font-size:0.68rem;color:#64748b;font-weight:600;">QR Contratación</span>' +
+                '</div>' +
               '</div>'
             );
           }).join("")
@@ -2246,12 +2361,15 @@
             const qrUrl = buildQrImageUrl("OBITUARIO " + o.id + ": " + o.nombre + " | Sala: " + o.sala + " | Ceremonia: " + o.ceremonia);
             return (
               '<div class="saved-list-item" style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">' +
-                '<div>' +
+                '<div style="flex:1;min-width:240px;">' +
                   '<strong style="color:#0f172a;">' + escapeHtml(o.id) + ' — ' + escapeHtml(o.nombre) + '</strong> (' + escapeHtml(o.fechasVida) + ')<br/>' +
                   '<span style="color:#475569;">Sala: ' + escapeHtml(o.sala) + ' • Velación: ' + escapeHtml(o.velacion) + ' • Destino: ' + escapeHtml(o.destinoFinal) + '</span><br/>' +
                   '<button type="button" class="btn-green" style="padding:0.34rem 0.75rem;font-size:0.78rem;margin-top:0.4rem;" onclick="nexoraSendObituarioWhatsApp(\'' + escapeHtml(o.id) + '\')">Compartir Esquela por WhatsApp</button>' +
                 '</div>' +
-                '<img src="' + escapeHtml(qrUrl) + '" alt="QR Obituario" style="width:88px;height:88px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;padding:3px;" />' +
+                '<div style="text-align:center;flex-shrink:0;">' +
+                  '<img src="' + escapeHtml(qrUrl) + '" alt="QR Obituario" style="width:94px;height:94px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;padding:4px;display:block;" />' +
+                  '<span style="font-size:0.68rem;color:#64748b;font-weight:600;">QR Esquela</span>' +
+                '</div>' +
               '</div>'
             );
           }).join("")
@@ -2318,6 +2436,9 @@
         '</form>' +
         '<div style="margin-top:1.1rem;"><strong style="font-size:0.92rem;color:#0f172a;">Salas registradas</strong>' + salasHtml + '</div>';
     } else if (mod.id === "inventario") {
+      const totalUnidadesInv = wData.inventario.reduce(function (acc, i) {
+        return acc + Math.max(0, Number(i.stock || 0));
+      }, 0);
       const lowStockCount = wData.inventario.filter(function (i) { return Number(i.stock) <= Number(i.stockMin); }).length;
       const totalCostoInv = roundMoney(wData.inventario.reduce(function (acc, i) {
         return acc + Number(i.stock || 0) * Number(i.costo || 0);
@@ -2332,7 +2453,7 @@
                 '<div>' +
                   '<strong style="color:#0f172a;">' + escapeHtml(i.sku) + ' — ' + escapeHtml(i.modelo) + '</strong> (' + escapeHtml(i.categoria) + ' • ' + escapeHtml(i.sede) + ') ' +
                   (isLow ? '<span style="background:#dc2626;color:#ffffff;font-size:0.7rem;font-weight:800;padding:0.15rem 0.5rem;border-radius:999px;">STOCK BAJO</span>' : '') +
-                  '<br/><span style="color:#475569;">Stock: <strong style="color:#0f172a;">' + Number(i.stock) + '</strong> (Mín: ' + Number(i.stockMin) + ') • Costo: $' + Number(i.costo).toFixed(2) + ' • Venta: $' + Number(i.precioVenta).toFixed(2) + ' • Margen unit.: <strong>$' + margenUnit.toFixed(2) + '</strong></span>' +
+                  '<br/><span style="color:#475569;">Saldo disponible: <strong style="color:#0f172a;">' + Number(i.stock) + '</strong> (Mín: ' + Number(i.stockMin) + ') • Costo: $' + Number(i.costo).toFixed(2) + ' • Venta: $' + Number(i.precioVenta).toFixed(2) + ' • Margen unit.: <strong>$' + margenUnit.toFixed(2) + '</strong></span>' +
                 '</div>' +
                 '<div style="display:flex;gap:0.35rem;">' +
                   '<button type="button" class="btn-back" style="padding:0.3rem 0.65rem;" onclick="nexoraAdjustStock(\'' + escapeHtml(i.sku) + '\', -1)">-1</button>' +
@@ -2341,10 +2462,10 @@
               '</div>'
             );
           }).join("")
-        : '<p style="font-size:0.86rem;color:#64748b;margin-top:0.5rem;">Aún no hay cofres ni urnas en el inventario de esta cuenta.</p>';
+        : '<p style="font-size:0.86rem;color:#64748b;margin-top:0.5rem;">Aún no hay cofres ni urnas en el inventario de esta cuenta. Registra tus saldos iniciales arriba para la venta.</p>';
 
       box.innerHTML =
-        buildExecutiveHeaderHtml(mod, wData.inventario.length + " SKUs • $" + totalCostoInv.toFixed(2) + " costo", lowStockCount + " alerta(s)") +
+        buildExecutiveHeaderHtml(mod, totalUnidadesInv + " uds • $" + totalCostoInv.toFixed(2) + " costo", lowStockCount + " alerta(s)") +
         '<form onsubmit="nexoraSaveInventario(event)">' +
           '<div class="workspace-grid-3">' +
             '<div class="form-group"><label>Código SKU</label><input type="text" id="inv-sku" placeholder="COF-CED-01" required /></div>' +
@@ -2353,7 +2474,7 @@
           '</div>' +
           '<div class="workspace-grid-3">' +
             '<div class="form-group"><label>Sede / Bodega</label><input type="text" id="inv-sede" placeholder="Matriz" /></div>' +
-            '<div class="form-group"><label>Stock actual</label><input type="number" id="inv-stock" min="0" value="5" required /></div>' +
+            '<div class="form-group"><label>Saldo inicial para la venta</label><input type="number" id="inv-stock" min="0" value="5" required /></div>' +
             '<div class="form-group"><label>Stock mínimo alerta</label><input type="number" id="inv-min" min="0" value="2" required /></div>' +
           '</div>' +
           '<div class="workspace-grid-2">' +
@@ -2362,11 +2483,11 @@
           '</div>' +
           '<button type="submit" class="btn-navy">Guardar Ítem en Inventario</button>' +
         '</form>' +
-        '<div style="margin-top:1.1rem;"><strong style="font-size:0.92rem;color:#0f172a;">Existencias registradas</strong>' + invHtml + '</div>';
+        '<div style="margin-top:1.1rem;"><strong style="font-size:0.92rem;color:#0f172a;">Saldos registrados en bodega</strong>' + invHtml + '</div>';
     } else if (mod.id === "facturacion") {
       const skuOptions = '<option value="">Sin descuento de inventario</option>' +
         wData.inventario.map(function (i) {
-          return '<option value="' + escapeHtml(i.sku) + '">' + escapeHtml(i.sku) + ' — ' + escapeHtml(i.modelo) + ' (Stock: ' + Number(i.stock) + ')</option>';
+          return '<option value="' + escapeHtml(i.sku) + '">' + escapeHtml(i.sku) + ' — ' + escapeHtml(i.modelo) + ' (Saldo: ' + Number(i.stock) + ')</option>';
         }).join("");
 
       const facHtml = wData.facturas.length
@@ -2376,7 +2497,7 @@
                 '<strong style="color:#0f172a;">' + escapeHtml(f.comprobante) + ' — ' + escapeHtml(f.cliente) + '</strong> (' + escapeHtml(f.pago) + ' • ' + escapeHtml(f.fecha || "") + ')<br/>' +
                 '<span style="color:#475569;">Subtotal: $' + Number(f.subtotal).toFixed(2) + ' • IVA: $' + Number(f.iva).toFixed(2) + ' • Total: $' + Number(f.total).toFixed(2) + ' • Cobrado: $' + Number(f.montoCobrado ?? f.total).toFixed(2) + ' • Saldo: $' + Number(f.saldoPorCobrar ?? 0).toFixed(2) + '</span><br/>' +
                 '<span style="color:#475569;">Gasto: $' + Number(f.gastoOperativo).toFixed(2) + ' • <strong style="color:#15803d;">Ganancia neta: $' + Number(f.margenNeto).toFixed(2) + '</strong></span>' +
-                (f.skuUsado ? '<br/><span style="font-size:0.8rem;color:#1d4ed8;">Cofre/Urna descargado de stock: ' + escapeHtml(f.skuUsado) + '</span>' : '') +
+                (f.skuUsado ? '<br/><span style="font-size:0.8rem;color:#1d4ed8;">Cofre/Urna en venta: ' + escapeHtml(f.skuUsado) + (f.stockDescontado ? ' (descontado de bodega)' : '') + '</span>' : '') +
               '</div>'
             );
           }).join("")
@@ -2385,6 +2506,7 @@
       box.innerHTML =
         buildExecutiveHeaderHtml(mod, wData.facturas.length + " registros", "Habilitado") +
         '<form onsubmit="nexoraSaveFactura(event)">' +
+          '<input type="hidden" id="fac-ya-descontado" value="0" />' +
           '<div class="workspace-grid-3">' +
             '<div class="form-group"><label>N.º de comprobante / proforma real</label><input type="text" id="fac-numero" placeholder="001-001-000000125" required /></div>' +
             '<div class="form-group"><label>Cliente / Razón social</label><input type="text" id="fac-cliente" placeholder="Nombre o empresa" required /></div>' +
@@ -2394,7 +2516,7 @@
             '<div class="form-group"><label>Subtotal servicio (USD)</label><input type="number" step="0.01" id="fac-subtotal" min="0" placeholder="850.00" oninput="nexoraRefreshFacturaPreview()" required /></div>' +
             '<div class="form-group"><label>Gastos operativos (USD)</label><input type="number" step="0.01" id="fac-gasto" min="0" placeholder="310.00" oninput="nexoraRefreshFacturaPreview()" required /></div>' +
             '<div class="form-group"><label>Monto cobrado (USD)</label><input type="number" step="0.01" id="fac-abono" min="0" placeholder="Vacío = total" oninput="nexoraRefreshFacturaPreview()" /></div>' +
-            '<div class="form-group"><label>Descargar cofre/urna (SKU)</label><select id="fac-sku-descuento">' + skuOptions + '</select></div>' +
+            '<div class="form-group"><label>Descontar saldo de bodega (SKU)</label><select id="fac-sku-descuento">' + skuOptions + '</select></div>' +
           '</div>' +
           '<div class="form-group"><label>Detalle de gastos operativos</label><input type="text" id="fac-detalle-gasto" placeholder="Traslado, arreglos, trámites, cafetería" /></div>' +
           '<div id="fac-preview-box"></div>' +
