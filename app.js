@@ -1,5 +1,5 @@
 // ============================================================================
-// NEXORA SUITE - APP.JS (SINCRONIZACIÓN EN SUPABASE POR CUENTA + 8 MÓDULOS)
+// NEXORA SUITE - APP.JS (SINCRONIZACIÓN EN SUPABASE POR CUENTA + CIERRE AL SALIR)
 // Administradora principal: nexoraec@yahoo.com
 // Cuenta interna de pruebas con acceso completo: nexoraecpruebas@yahoo.com
 // ============================================================================
@@ -230,23 +230,89 @@
     return normalizeEmail(email) === normalizeEmail(NEXORA_CONFIG.SAAS_TEST_ADMIN_EMAIL);
   }
 
-  function isInsideSystemView() {
-    const dash = document.getElementById("view-dashboard");
-    const admin = document.getElementById("view-admin");
-    const inDash = dash && dash.classList.contains("active");
-    const inAdmin = admin && admin.classList.contains("active");
-    return Boolean(activeSystemUser || inDash || inAdmin);
+  async function clearActiveSystemSession(signOutRemote) {
+    activeSystemUser = null;
+    currentDashboardState = null;
+    memoryWorkspaceCache = null;
+
+    try {
+      sessionStorage.removeItem(NEXORA_CONFIG.SESSION_STORAGE_KEY);
+    } catch (_) {}
+
+    if (signOutRemote) {
+      const sb = getSupabaseClient();
+      if (sb) {
+        try {
+          await sb.auth.signOut({ scope: "local" });
+        } catch (_) {
+          try {
+            await sb.auth.signOut();
+          } catch (__) {}
+        }
+      }
+    }
+
+    updateHeaderSessionButton(null);
   }
 
-  function syncSystemNavigationLock() {
-    const locked = isInsideSystemView();
+  function ensureLogoutButtonsInViews() {
+    ["view-dashboard", "view-admin"].forEach(function (viewId) {
+      const view = document.getElementById(viewId);
+      if (!view) return;
+      let btn = document.getElementById("btn-inline-logout-" + viewId);
+      if (!btn) {
+        btn = document.createElement("button");
+        btn.id = "btn-inline-logout-" + viewId;
+        btn.type = "button";
+        btn.className = "btn-back";
+        btn.textContent = "Cerrar sesión";
+        btn.style.cssText =
+          "background:#dc2626;color:#ffffff;border:none;padding:0.5rem 1rem;border-radius:8px;font-weight:700;cursor:pointer;margin-bottom:0.75rem;";
+        btn.onclick = function () {
+          window.nexoraLogout();
+        };
+        const headerTarget =
+          view.querySelector(".dashboard-header, .admin-header, header, h2, h1") ||
+          view.firstElementChild;
+        if (headerTarget && headerTarget.parentNode) {
+          headerTarget.parentNode.insertBefore(btn, headerTarget.nextSibling);
+        } else {
+          view.prepend(btn);
+        }
+      }
+    });
+  }
+
+  function updateHeaderSessionButton(user) {
+    const loginBtn = document.getElementById("btn-top-login");
     const navLinks = document.getElementById("header-nav-links");
     const demoBtn = document.getElementById("btn-top-demo");
     const loginGoMainBtn = document.getElementById("btn-login-go-main");
 
-    if (navLinks) navLinks.style.display = locked ? "none" : "";
-    if (demoBtn) demoBtn.style.display = locked ? "none" : "";
-    if (loginGoMainBtn) loginGoMainBtn.style.display = locked ? "none" : "";
+    if (user && user.email) {
+      if (navLinks) navLinks.style.display = "none";
+      if (demoBtn) demoBtn.style.display = "none";
+      if (loginGoMainBtn) loginGoMainBtn.style.display = "none";
+      ensureLogoutButtonsInViews();
+      if (loginBtn) {
+        loginBtn.style.display = "";
+        loginBtn.textContent = "Cerrar sesión";
+        loginBtn.onclick = function () {
+          window.nexoraLogout();
+        };
+      }
+    } else {
+      if (navLinks) navLinks.style.display = "";
+      if (demoBtn) demoBtn.style.display = "";
+      if (loginGoMainBtn) loginGoMainBtn.style.display = "";
+      if (loginBtn) {
+        loginBtn.style.display = "";
+        loginBtn.textContent = "Ingresar al sistema";
+        loginBtn.onclick = function () {
+          window.nexoraOpenLoginView();
+        };
+      }
+    }
   }
 
   function showStatusMessage(elementId, message, variant) {
@@ -349,23 +415,6 @@
     }
   }
 
-  function updateHeaderSessionButton(user) {
-    const loginBtn = document.getElementById("btn-top-login");
-    if (!loginBtn) return;
-    if (user && user.email) {
-      loginBtn.textContent = isAdminEmail(user.email) ? "Panel Admin" : "Mi Sistema";
-      loginBtn.onclick = async function () {
-        await handleAuthenticatedUser(user);
-      };
-    } else {
-      loginBtn.textContent = "Iniciar Sesión";
-      loginBtn.onclick = function () {
-        window.nexoraOpenLoginView();
-      };
-    }
-    syncSystemNavigationLock();
-  }
-
   // ==========================================================================
   // PERSISTENCIA MULTIDISPOSITIVO POR CUENTA (SUPABASE + CACHÉ LOCAL)
   // ==========================================================================
@@ -452,7 +501,11 @@
   }
 
   function getWorkspaceData() {
-    const email = normalizeEmail((currentDashboardState && currentDashboardState.email) || (activeSystemUser && activeSystemUser.email) || "");
+    const email = normalizeEmail(
+      (currentDashboardState && currentDashboardState.email) ||
+        (activeSystemUser && activeSystemUser.email) ||
+        ""
+    );
     if (!memoryWorkspaceCache) {
       memoryWorkspaceCache = readLocalWorkspace(email);
     }
@@ -460,7 +513,11 @@
   }
 
   function saveWorkspaceData(data) {
-    const email = normalizeEmail((currentDashboardState && currentDashboardState.email) || (activeSystemUser && activeSystemUser.email) || "");
+    const email = normalizeEmail(
+      (currentDashboardState && currentDashboardState.email) ||
+        (activeSystemUser && activeSystemUser.email) ||
+        ""
+    );
     const clean = normalizeWorkspaceShape(data);
     memoryWorkspaceCache = clean;
     writeLocalWorkspace(email, clean);
@@ -472,17 +529,7 @@
   }
 
   async function blockInactiveOrExpiredSession(email, reasonMessage) {
-    const sb = getSupabaseClient();
-    activeSystemUser = null;
-    currentDashboardState = null;
-    memoryWorkspaceCache = null;
-
-    try {
-      if (sb) await sb.auth.signOut();
-      sessionStorage.removeItem(NEXORA_CONFIG.SESSION_STORAGE_KEY);
-    } catch (_) {}
-
-    updateHeaderSessionButton(null);
+    await clearActiveSystemSession(true);
     window.nexoraGoView("view-login");
 
     const loginEmail = document.getElementById("login-correo");
@@ -499,17 +546,11 @@
 
   window.nexoraGoView = function (viewId, options) {
     const opts = options || {};
-
-    if (viewId === "view-principal" && isInsideSystemView()) {
-      if (activeSystemUser && isAdminEmail(activeSystemUser.email)) {
-        window.nexoraOpenAdminPanel();
-      } else {
-        window.nexoraGoView("view-dashboard");
-      }
-      return;
-    }
-
     const targetId = document.getElementById(viewId) ? viewId : "view-principal";
+
+    if (targetId === "view-principal") {
+      clearActiveSystemSession(true);
+    }
 
     document.querySelectorAll(".view-section").forEach(function (section) {
       const isActive = section.id === targetId;
@@ -521,27 +562,19 @@
       selectPlanOption(opts.planName);
     }
 
-    syncSystemNavigationLock();
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  window.nexoraGoMain = function () {
-    if (isInsideSystemView()) {
-      if (activeSystemUser && isAdminEmail(activeSystemUser.email)) {
-        window.nexoraOpenAdminPanel();
-      } else {
-        window.nexoraGoView("view-dashboard");
-      }
-      return;
-    }
+  window.nexoraGoMain = async function () {
+    await clearActiveSystemSession(true);
     if (window.location.search || window.location.hash) {
       window.history.replaceState({}, "", window.location.pathname);
     }
     window.nexoraGoView("view-principal");
   };
 
-  window.nexoraGoSection = function (sectionId) {
-    if (isInsideSystemView()) return;
+  window.nexoraGoSection = async function (sectionId) {
+    await clearActiveSystemSession(true);
     window.nexoraGoView("view-principal");
     setTimeout(function () {
       const el = document.getElementById(sectionId);
@@ -551,11 +584,17 @@
     }, 30);
   };
 
-  window.nexoraOpenLoginView = function () {
+  window.nexoraOpenLoginView = async function () {
+    await clearActiveSystemSession(true);
     clearStatusMessage("login-status");
+    const emailInput = document.getElementById("login-correo");
     const passInput = document.getElementById("login-password");
+    if (emailInput) emailInput.value = "";
     if (passInput) passInput.value = "";
     window.nexoraGoView("view-login");
+    setTimeout(function () {
+      if (emailInput) emailInput.focus();
+    }, 50);
   };
 
   window.nexoraBuyWhatsApp = async function (event) {
@@ -732,7 +771,7 @@
         if (String(sign.error.message || "").toLowerCase().includes("already registered")) {
           showStatusMessage(
             "demo-status",
-            "Este correo electrónico ya tiene una cuenta creada. Inicia sesión en 'Iniciar Sesión'.",
+            "Este correo electrónico ya tiene una cuenta creada. Inicia sesión en 'Ingresar al sistema'.",
             "error"
           );
           return;
@@ -966,6 +1005,7 @@
           JSON.stringify({ uid: user.id, email: user.email })
         );
       } catch (_) {}
+      updateHeaderSessionButton(user);
       await window.nexoraOpenAdminPanel();
       return;
     }
@@ -1017,6 +1057,7 @@
       );
     } catch (_) {}
 
+    updateHeaderSessionButton(user);
     await syncWorkspaceFromCloud(user.email);
 
     renderClientDashboard({
@@ -1951,6 +1992,7 @@
       return;
     }
     activeSystemUser = currentUser;
+    updateHeaderSessionButton(currentUser);
     window.nexoraGoView("view-admin");
     await window.nexoraAdminRefresh();
   };
@@ -2078,15 +2120,7 @@
   };
 
   window.nexoraLogout = async function () {
-    const sb = getSupabaseClient();
-    activeSystemUser = null;
-    currentDashboardState = null;
-    memoryWorkspaceCache = null;
-    try {
-      if (sb) await sb.auth.signOut();
-      sessionStorage.removeItem(NEXORA_CONFIG.SESSION_STORAGE_KEY);
-    } catch (_) {}
-    updateHeaderSessionButton(null);
+    await clearActiveSystemSession(true);
     window.nexoraOpenLoginView();
   };
 
@@ -2096,64 +2130,36 @@
     const isRecoveryInUrl = rawHash.includes("type=recovery");
     const hasAuthTokensInHash = rawHash.includes("access_token=") || isRecoveryInUrl;
 
-    if (sb) {
-      sb.auth.onAuthStateChange(function (event, session) {
-        updateHeaderSessionButton(session?.user || null);
-        if (event === "PASSWORD_RECOVERY" && session?.user) {
-          recoveryHandled = true;
-          window.history.replaceState({}, "", window.location.pathname);
-          window.nexoraGoView("view-reset-password");
-        }
-      });
-    }
-
     if (sb && hasAuthTokensInHash) {
       await new Promise(function (resolve) { setTimeout(resolve, 400); });
-      if (recoveryHandled) return;
       const sessionRes = await sb.auth.getSession();
       const user = sessionRes?.data?.session?.user || null;
       if (user) {
         window.history.replaceState({}, "", window.location.pathname);
         if (isRecoveryInUrl) {
+          recoveryHandled = true;
           window.nexoraGoView("view-reset-password");
           return;
         }
-        await handleAuthenticatedUser(user);
-        return;
       }
     }
+
+    // Al cargar o recargar app.html, se parte con sesión limpia en la vista solicitada
+    if (sb) {
+      try {
+        await sb.auth.signOut({ scope: "local" });
+      } catch (_) {}
+    }
+    await clearActiveSystemSession(false);
 
     const params = new URLSearchParams(window.location.search);
     const modo = (params.get("modo") || "").toLowerCase();
     const plan = params.get("plan") || "";
 
-    if (sb) {
-      const existing = await sb.auth.getSession();
-      const existingUser = existing?.data?.session?.user || null;
-      updateHeaderSessionButton(existingUser);
-      if (existingUser && !isAdminEmail(existingUser.email)) {
-        if (!isSaasTestAdminEmail(existingUser.email)) {
-          const rpcLic = await sb.rpc("nexora_estado_licencia_cliente", { p_correo: existingUser.email });
-          const st = String(rpcLic?.data?.estado || "").toLowerCase();
-          const exp = Boolean(rpcLic?.data?.fecha_vencimiento) && new Date(rpcLic.data.fecha_vencimiento).getTime() <= Date.now();
-          if (rpcLic?.data?.ok === false || st === "vencida" || st === "inactiva" || exp) {
-            await blockInactiveOrExpiredSession(
-              existingUser.email,
-              "Tu demo o licencia para " + existingUser.email + " se encuentra vencida o inactiva."
-            );
-            return;
-          }
-        }
-        await handleAuthenticatedUser(existingUser);
-        return;
-      }
-    }
-
     if (modo === "login") { window.nexoraOpenLoginView(); return; }
     if (modo === "demo") { window.nexoraGoView("view-demo"); return; }
     if (modo === "activar") { window.nexoraGoView("view-activar"); return; }
     if (modo === "comprar") { window.nexoraGoView("view-comprar", { planName: plan }); return; }
-    if (modo === "admin") { await window.nexoraOpenAdminPanel(); return; }
 
     window.nexoraGoView("view-principal");
   });
