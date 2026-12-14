@@ -1,5 +1,5 @@
 // ============================================================================
-// NEXORA SUITE - APP.JS (SINCRONIZACIÓN EN SUPABASE + BOTÓN SUPERIOR DERECHO)
+// NEXORA SUITE - APP.JS (AISLAMIENTO POR CUENTA + NUBE SUPABASE + LOGOUT TOP)
 // Administradora principal: nexoraec@yahoo.com
 // Cuenta interna de pruebas con acceso completo: nexoraecpruebas@yahoo.com
 // ============================================================================
@@ -542,13 +542,13 @@
     return normalizeWorkspaceShape(memoryWorkspaceCache);
   }
 
-  function saveWorkspaceData(data) {
+  async function saveWorkspaceData(data) {
     const email = getActiveWorkspaceEmail();
     if (!email) return;
     const clean = normalizeWorkspaceShape(data);
     memoryWorkspaceCache = clean;
     writeLocalWorkspace(email, clean);
-    pushWorkspaceToCloud(email, clean);
+    await pushWorkspaceToCloud(email, clean);
   }
 
   function buildQrImageUrl(payloadText) {
@@ -1184,7 +1184,7 @@
       '</div>';
   };
 
-  window.nexoraSaveProforma = function (event) {
+  window.nexoraSaveProforma = async function (event) {
     event.preventDefault();
     const cliente = String(document.getElementById("prof-cliente")?.value || "").trim();
     if (!cliente) return;
@@ -1224,7 +1224,7 @@
       estado: d.saldoPendiente > 0 ? "Abono / Saldo Pendiente" : "Pagado / Contratado",
       fecha: new Date().toLocaleDateString("es-EC")
     });
-    saveWorkspaceData(data);
+    await saveWorkspaceData(data);
     window.nexoraSelectModule("proformas");
   };
 
@@ -1274,7 +1274,7 @@
     openWhatsAppMessage(msg);
   };
 
-  window.nexoraSaveExpediente = function (event) {
+  window.nexoraSaveExpediente = async function (event) {
     event.preventDefault();
     const fallecido = String(document.getElementById("exp-fallecido")?.value || "").trim();
     const familiar = String(document.getElementById("exp-familiar")?.value || "").trim();
@@ -1302,7 +1302,7 @@
       ordenSepelio: Boolean(document.getElementById("exp-doc-orden")?.checked),
       observaciones: String(document.getElementById("exp-obs")?.value || "").trim()
     });
-    saveWorkspaceData(data);
+    await saveWorkspaceData(data);
     window.nexoraSelectModule("expedientes");
   };
 
@@ -1321,7 +1321,7 @@
     }, 20);
   };
 
-  window.nexoraSaveObituario = function (event) {
+  window.nexoraSaveObituario = async function (event) {
     event.preventDefault();
     const nombre = String(document.getElementById("obi-nombre")?.value || "").trim();
     const sala = String(document.getElementById("obi-sala")?.value || "").trim();
@@ -1337,7 +1337,7 @@
       destinoFinal: String(document.getElementById("obi-destino")?.value || "").trim() || "Por confirmar",
       mensaje: String(document.getElementById("obi-mensaje")?.value || "").trim() || "Siempre en el recuerdo de su familia."
     });
-    saveWorkspaceData(data);
+    await saveWorkspaceData(data);
     window.nexoraSelectModule("obituario");
   };
 
@@ -1357,7 +1357,7 @@
     openWhatsAppMessage(msg);
   };
 
-  window.nexoraSaveSala = function (event) {
+  window.nexoraSaveSala = async function (event) {
     event.preventDefault();
     const salaNombre = String(document.getElementById("sala-nombre")?.value || "").trim();
     if (!salaNombre) return;
@@ -1381,11 +1381,11 @@
     } else {
       data.salas.unshift(newEntry);
     }
-    saveWorkspaceData(data);
+    await saveWorkspaceData(data);
     window.nexoraSelectModule("salas");
   };
 
-  window.nexoraSetSalaEstado = function (salaId, nextEstado) {
+  window.nexoraSetSalaEstado = async function (salaId, nextEstado) {
     const data = getWorkspaceData();
     const idx = data.salas.findIndex(function (s) { return s.id === salaId; });
     if (idx < 0) return;
@@ -1393,11 +1393,11 @@
     if (nextEstado === "Disponible") {
       data.salas[idx].familia = "—";
     }
-    saveWorkspaceData(data);
+    await saveWorkspaceData(data);
     window.nexoraSelectModule("salas");
   };
 
-  window.nexoraSaveInventario = function (event) {
+  window.nexoraSaveInventario = async function (event) {
     event.preventDefault();
     const sku = String(document.getElementById("inv-sku")?.value || "").trim().toUpperCase();
     const modelo = String(document.getElementById("inv-modelo")?.value || "").trim();
@@ -1424,22 +1424,22 @@
     } else {
       data.inventario.unshift(itemObj);
     }
-    saveWorkspaceData(data);
+    await saveWorkspaceData(data);
     window.nexoraSelectModule("inventario");
   };
 
-  window.nexoraAdjustStock = function (sku, delta) {
+  window.nexoraAdjustStock = async function (sku, delta) {
     const data = getWorkspaceData();
     const idx = data.inventario.findIndex(function (i) {
       return String(i.sku || "").toUpperCase() === String(sku || "").toUpperCase();
     });
     if (idx < 0) return;
     data.inventario[idx].stock = Math.max(0, Number(data.inventario[idx].stock || 0) + Number(delta || 0));
-    saveWorkspaceData(data);
+    await saveWorkspaceData(data);
     window.nexoraSelectModule("inventario");
   };
 
-  window.nexoraSaveFactura = function (event) {
+  window.nexoraSaveFactura = async function (event) {
     event.preventDefault();
     const comprobante = String(document.getElementById("fac-numero")?.value || "").trim();
     const cliente = String(document.getElementById("fac-cliente")?.value || "").trim();
@@ -1486,11 +1486,11 @@
       detalleGasto: String(document.getElementById("fac-detalle-gasto")?.value || "").trim(),
       fecha: new Date().toLocaleDateString("es-EC")
     });
-    saveWorkspaceData(data);
+    await saveWorkspaceData(data);
     window.nexoraSelectModule("facturacion");
   };
 
-  window.nexoraSaveTransferencia = function (event) {
+  window.nexoraSaveTransferencia = async function (event) {
     event.preventDefault();
     const origen = String(document.getElementById("trf-origen")?.value || "").trim();
     const destino = String(document.getElementById("trf-destino")?.value || "").trim();
@@ -1517,7 +1517,7 @@
       motivo: String(document.getElementById("trf-motivo")?.value || "Reposición de sede").trim(),
       fecha: new Date().toLocaleDateString("es-EC")
     });
-    saveWorkspaceData(data);
+    await saveWorkspaceData(data);
     window.nexoraSelectModule("multibodega");
   };
 
