@@ -1,5 +1,5 @@
 // ============================================================================
-// NEXORA SUITE - APP.JS (SINCRONIZACIÓN EN SUPABASE + BOTÓN ÚNICO DE LOGOUT)
+// NEXORA SUITE - APP.JS (SINCRONIZACIÓN EN SUPABASE + BOTÓN SUPERIOR DERECHO)
 // Administradora principal: nexoraec@yahoo.com
 // Cuenta interna de pruebas con acceso completo: nexoraecpruebas@yahoo.com
 // ============================================================================
@@ -133,6 +133,7 @@
   let currentDashboardState = null;
   let activeSystemUser = null;
   let memoryWorkspaceCache = null;
+  let lastSyncStatusText = "Sincronizado";
 
   function createEmptyWorkspace() {
     return {
@@ -222,6 +223,14 @@
     return String(value || "").trim().toLowerCase();
   }
 
+  function getActiveWorkspaceEmail() {
+    return normalizeEmail(
+      (currentDashboardState && currentDashboardState.email) ||
+        (activeSystemUser && activeSystemUser.email) ||
+        ""
+    );
+  }
+
   function isAdminEmail(email) {
     return normalizeEmail(email) === normalizeEmail(NEXORA_CONFIG.ADMIN_EMAIL);
   }
@@ -234,6 +243,7 @@
     activeSystemUser = null;
     currentDashboardState = null;
     memoryWorkspaceCache = null;
+    lastSyncStatusText = "Sesión cerrada";
 
     try {
       sessionStorage.removeItem(NEXORA_CONFIG.SESSION_STORAGE_KEY);
@@ -255,22 +265,45 @@
     updateHeaderSessionButton(null);
   }
 
+  function hideInternalDuplicateLogoutButtons() {
+    const views = ["view-dashboard", "view-admin"];
+    views.forEach(function (viewId) {
+      const extraBtn = document.getElementById("btn-inline-logout-" + viewId);
+      if (extraBtn) extraBtn.remove();
+
+      const container = document.getElementById(viewId);
+      if (!container) return;
+
+      container.querySelectorAll("button, a").forEach(function (el) {
+        if (el.id === "btn-top-login") return;
+        const txt = String(el.textContent || "").trim().toLowerCase();
+        const onclickAttr = String(el.getAttribute("onclick") || "").toLowerCase();
+        if (txt === "cerrar sesión" || txt === "cerrar sesion" || onclickAttr.includes("nexoralogout")) {
+          el.style.display = "none";
+        }
+      });
+    });
+  }
+
   function updateHeaderSessionButton(user) {
     const loginBtn = document.getElementById("btn-top-login");
     const navLinks = document.getElementById("header-nav-links");
     const demoBtn = document.getElementById("btn-top-demo");
     const loginGoMainBtn = document.getElementById("btn-login-go-main");
 
-    ["view-dashboard", "view-admin"].forEach(function (viewId) {
-      const extraBtn = document.getElementById("btn-inline-logout-" + viewId);
-      if (extraBtn) extraBtn.remove();
-    });
+    hideInternalDuplicateLogoutButtons();
 
     if (user && user.email) {
       if (navLinks) navLinks.style.display = "none";
       if (demoBtn) demoBtn.style.display = "none";
       if (loginGoMainBtn) loginGoMainBtn.style.display = "none";
-      if (loginBtn) loginBtn.style.display = "none";
+      if (loginBtn) {
+        loginBtn.style.display = "";
+        loginBtn.textContent = "Cerrar Sesión";
+        loginBtn.onclick = function () {
+          window.nexoraLogout();
+        };
+      }
     } else {
       if (navLinks) navLinks.style.display = "";
       if (demoBtn) demoBtn.style.display = "";
@@ -386,16 +419,18 @@
   }
 
   // ==========================================================================
-  // PERSISTENCIA MULTIDISPOSITIVO POR CUENTA (SUPABASE + CACHÉ LOCAL)
+  // PERSISTENCIA MULTIDISPOSITIVO AISLADA POR CUENTA (SUPABASE + CACHÉ LOCAL)
   // ==========================================================================
 
   function getAccountStorageKey(email) {
-    const norm = normalizeEmail(email || (currentDashboardState && currentDashboardState.email) || "invitado");
+    const norm = normalizeEmail(email);
+    if (!norm) return "";
     return "nexora_suite_account_data_v3_" + encodeURIComponent(norm);
   }
 
   function readLocalWorkspace(email) {
     const key = getAccountStorageKey(email);
+    if (!key) return createEmptyWorkspace();
     try {
       const raw = localStorage.getItem(key);
       if (raw) {
@@ -407,6 +442,7 @@
 
   function writeLocalWorkspace(email, data) {
     const key = getAccountStorageKey(email);
+    if (!key) return;
     try {
       localStorage.setItem(key, JSON.stringify(normalizeWorkspaceShape(data)));
     } catch (_) {}
@@ -416,19 +452,24 @@
     const normEmail = normalizeEmail(email);
     if (!normEmail) {
       memoryWorkspaceCache = createEmptyWorkspace();
+      lastSyncStatusText = "Sin cuenta activa";
       return memoryWorkspaceCache;
     }
 
-    const localFallback = readLocalWorkspace(normEmail);
-    memoryWorkspaceCache = localFallback;
+    const localData = readLocalWorkspace(normEmail);
+    memoryWorkspaceCache = localData;
+    lastSyncStatusText = "Cargando nube...";
 
     const sb = getSupabaseClient();
-    if (!sb) return memoryWorkspaceCache;
+    if (!sb) {
+      lastSyncStatusText = "Solo caché local";
+      return memoryWorkspaceCache;
+    }
 
     try {
       const res = await sb
         .from(NEXORA_CONFIG.WORKSPACE_TABLE)
-        .select("workspace_json")
+        .select("workspace_json, updated_at")
         .eq("user_email", normEmail)
         .maybeSingle();
 
@@ -436,10 +477,19 @@
         const cloudData = normalizeWorkspaceShape(res.data.workspace_json);
         memoryWorkspaceCache = cloudData;
         writeLocalWorkspace(normEmail, cloudData);
+        lastSyncStatusText = "Nube sincronizada";
         return cloudData;
+      }
+
+      if (res.error) {
+        console.warn("Error consultando workspace en Supabase:", res.error.message);
+        lastSyncStatusText = "Caché local (revisar RLS)";
+      } else {
+        lastSyncStatusText = "Cuenta nueva en nube";
       }
     } catch (err) {
       console.warn("No se pudo cargar workspace desde Supabase:", err);
+      lastSyncStatusText = "Caché local";
     }
 
     return memoryWorkspaceCache;
@@ -447,16 +497,22 @@
 
   async function pushWorkspaceToCloud(email, data) {
     const normEmail = normalizeEmail(email);
+    if (!normEmail) return;
+
     const clean = normalizeWorkspaceShape(data);
     memoryWorkspaceCache = clean;
     writeLocalWorkspace(normEmail, clean);
 
     const sb = getSupabaseClient();
-    if (!sb || !normEmail) return;
+    if (!sb) {
+      lastSyncStatusText = "Guardado local";
+      return;
+    }
 
+    lastSyncStatusText = "Guardando en nube...";
     try {
       const uid = (activeSystemUser && activeSystemUser.id) || null;
-      await sb.from(NEXORA_CONFIG.WORKSPACE_TABLE).upsert(
+      const res = await sb.from(NEXORA_CONFIG.WORKSPACE_TABLE).upsert(
         {
           user_email: normEmail,
           user_id: uid,
@@ -465,17 +521,21 @@
         },
         { onConflict: "user_email" }
       );
+      if (res.error) {
+        console.warn("Error guardando workspace en Supabase:", res.error.message);
+        lastSyncStatusText = "Guardado local (error nube)";
+      } else {
+        lastSyncStatusText = "Guardado en nube";
+      }
     } catch (err) {
       console.warn("No se pudo sincronizar workspace con Supabase:", err);
+      lastSyncStatusText = "Guardado local";
     }
   }
 
   function getWorkspaceData() {
-    const email = normalizeEmail(
-      (currentDashboardState && currentDashboardState.email) ||
-        (activeSystemUser && activeSystemUser.email) ||
-        ""
-    );
+    const email = getActiveWorkspaceEmail();
+    if (!email) return createEmptyWorkspace();
     if (!memoryWorkspaceCache) {
       memoryWorkspaceCache = readLocalWorkspace(email);
     }
@@ -483,11 +543,8 @@
   }
 
   function saveWorkspaceData(data) {
-    const email = normalizeEmail(
-      (currentDashboardState && currentDashboardState.email) ||
-        (activeSystemUser && activeSystemUser.email) ||
-        ""
-    );
+    const email = getActiveWorkspaceEmail();
+    if (!email) return;
     const clean = normalizeWorkspaceShape(data);
     memoryWorkspaceCache = clean;
     writeLocalWorkspace(email, clean);
@@ -527,6 +584,8 @@
       section.style.display = isActive ? "block" : "none";
       section.classList.toggle("active", isActive);
     });
+
+    hideInternalDuplicateLogoutButtons();
 
     if (opts.planName) {
       selectPlanOption(opts.planName);
@@ -1481,8 +1540,8 @@
       '</div>' +
       '<p style="font-size:0.92rem;color:#475569;margin-top:0.35rem;">' + escapeHtml(mod.desc) + '</p>' +
       '<div class="exec-module-summary">' +
-        '<div class="exec-highlight-card"><small>Estado del módulo</small><strong>' + escapeHtml(statusLabel) + '</strong><span>Nube + local activo</span></div>' +
-        '<div class="exec-highlight-card"><small>Registros en cuenta</small><strong>' + escapeHtml(countLabel) + '</strong><span>Aislado por usuario</span></div>' +
+        '<div class="exec-highlight-card"><small>Estado del módulo</small><strong>' + escapeHtml(statusLabel) + '</strong><span>' + escapeHtml(lastSyncStatusText) + '</span></div>' +
+        '<div class="exec-highlight-card"><small>Registros en cuenta</small><strong>' + escapeHtml(countLabel) + '</strong><span>Aislado por empresa</span></div>' +
         '<div class="exec-highlight-card"><small>Cobertura del plan</small><strong>' + escapeHtml(currentDashboardState.plan) + '</strong><span>' + escapeHtml(currentDashboardState.licenseCode) + '</span></div>' +
       '</div>'
     );
@@ -2106,6 +2165,8 @@
   };
 
   document.addEventListener("DOMContentLoaded", async function () {
+    hideInternalDuplicateLogoutButtons();
+
     const sb = getSupabaseClient();
     const rawHash = window.location.hash || "";
     const isRecoveryInUrl = rawHash.includes("type=recovery");
