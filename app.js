@@ -338,6 +338,40 @@
     });
   }
 
+  function collapseDuplicateSessionCardInsideDashboard() {
+    const dash = document.getElementById("view-dashboard");
+    if (!dash) return;
+
+    const welcomeEl = document.getElementById("user-welcome-text");
+    const detailsEl = document.getElementById("user-license-details");
+    const badgeEl = document.getElementById("user-plan-badge");
+    const limitsEl = document.getElementById("user-plan-limits-text");
+
+    [welcomeEl, detailsEl, badgeEl, limitsEl].forEach(function (target) {
+      if (!target) return;
+      let node = target.parentElement;
+      while (node && node !== dash) {
+        const hasModSidebar = Boolean(node.querySelector && node.querySelector("#user-modules-sidebar"));
+        const hasModBox = Boolean(node.querySelector && node.querySelector("#module-workspace-box"));
+        const hasBanner = Boolean(node.querySelector && node.querySelector("#empresa-banner-container"));
+        if (!hasModSidebar && !hasModBox && !hasBanner) {
+          const prev = node.previousElementSibling;
+          const next = node.nextElementSibling;
+          const isCardLike =
+            node.tagName === "DIV" ||
+            node.tagName === "SECTION" ||
+            node.tagName === "HEADER" ||
+            node.tagName === "ASIDE";
+          if (isCardLike && (prev || next)) {
+            node.style.display = "none";
+            break;
+          }
+        }
+        node = node.parentElement;
+      }
+    });
+  }
+
   function hideInternalDuplicateLogoutButtons() {
     const views = ["view-dashboard", "view-admin"];
     views.forEach(function (viewId) {
@@ -357,16 +391,8 @@
       });
     });
 
-    const dash = document.getElementById("view-dashboard");
-    if (dash && currentDashboardState) {
-      Array.from(dash.children).forEach(function (child) {
-        if (child.id === "empresa-banner-container") return;
-        const hasSidebar = Boolean(child.querySelector("#user-modules-sidebar"));
-        const hasWorkspace = Boolean(child.querySelector("#module-workspace-box"));
-        if (!hasSidebar && !hasWorkspace) {
-          child.style.display = "none";
-        }
-      });
+    if (currentDashboardState) {
+      collapseDuplicateSessionCardInsideDashboard();
     }
   }
 
@@ -776,19 +802,19 @@
     const isExpired = info.estado === "vencida";
 
     const logoHtml = emp.logo
-      ? '<img src="' + escapeHtml(emp.logo) + '" alt="Logo empresa" style="width:46px;height:46px;object-fit:contain;border-radius:10px;background:#ffffff;padding:3px;border:1px solid rgba(148,163,184,0.35);flex-shrink:0;" />'
-      : '<div style="width:46px;height:46px;border-radius:10px;background:#1d4ed8;color:#ffffff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.05rem;flex-shrink:0;">' + escapeHtml(getEmpresaInitials(emp.razonSocial)) + '</div>';
+      ? '<img src="' + escapeHtml(emp.logo) + '" alt="Logo empresa" style="width:42px;height:42px;object-fit:contain;border-radius:8px;background:#ffffff;padding:3px;border:1px solid rgba(148,163,184,0.35);flex-shrink:0;" />'
+      : '<div style="width:42px;height:42px;border-radius:8px;background:#1d4ed8;color:#ffffff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.98rem;flex-shrink:0;">' + escapeHtml(getEmpresaInitials(emp.razonSocial)) + '</div>';
 
-    const actionBtnLabel = isMiCuentaViewOpen ? "Regresar al módulo" : "Mi Cuenta";
+    const actionBtnLabel = isMiCuentaViewOpen ? "← Regresar al módulo" : "Mi Cuenta";
     const actionBtnHandler = isMiCuentaViewOpen ? "nexoraCloseMiCuenta()" : "nexoraOpenMiCuenta()";
 
     host.innerHTML =
-      '<div style="background:linear-gradient(90deg,#0b172a 0%,#10203a 100%);color:#f8fafc;border:1px solid rgba(148,163,184,0.25);border-radius:12px;padding:0.65rem 1rem;margin-bottom:0.85rem;display:flex;justify-content:space-between;align-items:center;gap:0.85rem;flex-wrap:wrap;">' +
+      '<div style="background:linear-gradient(90deg,#0b172a 0%,#10203a 100%);color:#f8fafc;border:1px solid rgba(148,163,184,0.25);border-radius:12px;padding:0.65rem 1rem;margin-bottom:0.85rem;display:flex;justify-content:space-between;align-items:center;gap:0.85rem;flex-wrap:wrap;overflow:hidden;">' +
         '<div style="display:flex;align-items:center;gap:0.75rem;min-width:240px;flex:1;">' +
           logoHtml +
           '<div style="line-height:1.25;">' +
             '<div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
-              '<span style="font-size:1rem;font-weight:800;color:#ffffff;">' + escapeHtml(emp.razonSocial || info.clientName || "Empresa") + '</span>' +
+              '<span style="font-size:0.98rem;font-weight:800;color:#ffffff;">' + escapeHtml(emp.razonSocial || info.clientName || "Empresa") + '</span>' +
               '<span style="font-size:0.72rem;font-weight:700;background:#1d4ed8;color:#ffffff;padding:0.14rem 0.55rem;border-radius:999px;">' + escapeHtml(isExpired ? "Caducada" : info.plan) + '</span>' +
               '<span style="font-size:0.72rem;color:#93c5fd;font-weight:600;">' + escapeHtml(info.licenseCode) + ' • Vence: ' + escapeHtml(formatDateShort(info.fechaVencimiento)) + '</span>' +
             '</div>' +
@@ -801,16 +827,14 @@
           '</div>' +
         '</div>' +
         '<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">' +
-          '<button type="button" class="btn-back" style="padding:0.38rem 0.8rem;font-size:0.78rem;background:#1e293b;color:#f8fafc;border-color:#475569;" onclick="' + actionBtnHandler + '">' +
+          '<button type="button" class="btn-back" style="padding:0.38rem 0.85rem;font-size:0.78rem;background:#1e293b;color:#f8fafc;border-color:#475569;" onclick="' + actionBtnHandler + '">' +
             escapeHtml(actionBtnLabel) +
-          '</button>' +
-          '<button type="button" class="btn-back" style="padding:0.38rem 0.8rem;font-size:0.78rem;background:#0f172a;color:#e2e8f0;border-color:#334155;" onclick="nexoraLogout()">' +
-            'Cerrar Sesión' +
           '</button>' +
         '</div>' +
       '</div>';
 
     bindReturnToModuleButtons();
+    collapseDuplicateSessionCardInsideDashboard();
   }
 
   window.nexoraOpenMiCuenta = function () {
@@ -864,7 +888,7 @@
         '<div id="mc-status" class="status-msg"></div>' +
         '<div style="display:flex;gap:0.6rem;flex-wrap:wrap;">' +
           '<button type="submit" class="btn-navy">Guardar Cambios de Empresa</button>' +
-          '<button type="button" class="btn-back" onclick="nexoraCloseMiCuenta()">Regresar al módulo</button>' +
+          '<button type="button" class="btn-back" onclick="nexoraCloseMiCuenta()">← Regresar al módulo</button>' +
         '</div>' +
       '</form>';
 
@@ -877,10 +901,8 @@
         readAndResizeLogoFile(f, 160, function (dataUrl) {
           miCuentaLogoDataUrl = dataUrl;
           const prev = document.getElementById("micuenta-logo-preview");
-          if (prev) {
-            if (dataUrl) {
-              prev.outerHTML = '<img id="micuenta-logo-preview" src="' + escapeHtml(dataUrl) + '" alt="Vista previa logo" style="width:68px;height:68px;object-fit:contain;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;padding:4px;" />';
-            }
+          if (prev && dataUrl) {
+            prev.outerHTML = '<img id="micuenta-logo-preview" src="' + escapeHtml(dataUrl) + '" alt="Vista previa logo" style="width:68px;height:68px;object-fit:contain;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;padding:4px;" />';
           }
         });
       });
