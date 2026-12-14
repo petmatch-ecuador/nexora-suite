@@ -532,10 +532,6 @@
     }
   }
 
-  // ==========================================================================
-  // COMPACTACIÓN DE LOGO PARA GUARDADO EN NUBE / LOCAL
-  // ==========================================================================
-
   function readAndResizeLogoFile(file, maxSize, callback) {
     if (!file) {
       callback("");
@@ -634,10 +630,6 @@
       }
     }
   }
-
-  // ==========================================================================
-  // PERSISTENCIA MULTIDISPOSITIVO AISLADA POR CUENTA (SUPABASE + CACHÉ LOCAL)
-  // ==========================================================================
 
   function getAccountStorageKey(email) {
     const norm = normalizeEmail(email);
@@ -780,56 +772,54 @@
   }
 
   // ==========================================================================
-  // CÓDIGO QR ESTÁNDAR ESCANEABLE CON URL DIRECTA Y RESPALDO EN CADENA
+  // CÓDIGO QR CORTO ESCANEABLE CON URL DIRECTA Y RESPALDO EN CADENA
   // ==========================================================================
 
-  function encodeBase64UrlUtf8(str) {
-    try {
-      const bytes = new TextEncoder().encode(String(str || ""));
-      let bin = "";
-      for (let i = 0; i < bytes.length; i++) {
-        bin += String.fromCharCode(bytes[i]);
-      }
-      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    } catch (_) {
-      return encodeURIComponent(String(str || ""));
-    }
-  }
-
-  function decodeBase64UrlUtf8(token) {
-    try {
-      let b64 = String(token || "").replace(/-/g, "+").replace(/_/g, "/");
-      while (b64.length % 4) b64 += "=";
-      const bin = atob(b64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) {
-        bytes[i] = bin.charCodeAt(i);
-      }
-      return new TextDecoder().decode(bytes);
-    } catch (_) {
-      try {
-        return decodeURIComponent(String(token || ""));
-      } catch (__) {
-        return "";
-      }
-    }
+  function compactField(val, maxLen) {
+    return String(val || "")
+      .replace(/\|/g, "/")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, maxLen || 45);
   }
 
   function buildQrShareLink(compactPayloadObj) {
-    const encoded = encodeBase64UrlUtf8(JSON.stringify(compactPayloadObj));
-    return NEXORA_CONFIG.APP_PORTAL_URL + "?qr=" + encoded;
+    const p = compactPayloadObj || {};
+    let pipeText = "";
+    if (p.t === "OBI") {
+      pipeText = [
+        "OBI",
+        compactField(p.id, 16),
+        compactField(p.e, 32),
+        compactField(p.n, 36),
+        compactField(p.s, 28),
+        compactField(p.v, 24),
+        compactField(p.d, 28)
+      ].join("|");
+    } else {
+      pipeText = [
+        "PRF",
+        compactField(p.id, 18),
+        compactField(p.e, 32),
+        compactField(p.c, 32),
+        compactField(p.s, 28),
+        Number(p.tot || 0).toFixed(2),
+        Number(p.sal || 0).toFixed(2)
+      ].join("|");
+    }
+    return NEXORA_CONFIG.APP_PORTAL_URL + "?q=" + encodeURIComponent(pipeText);
   }
 
   function buildQrImageUrl(targetUrl) {
     return (
-      "https://api.qrserver.com/v1/create-qr-code/?size=180x180&ecc=M&margin=2&data=" +
+      "https://api.qrserver.com/v1/create-qr-code/?size=220x220&ecc=L&margin=4&data=" +
       encodeURIComponent(targetUrl)
     );
   }
 
   function buildQrFallbackUrl(targetUrl) {
     return (
-      "https://quickchart.io/qr?size=180&ecLevel=M&margin=2&text=" +
+      "https://quickchart.io/qr?size=220&ecLevel=L&margin=4&text=" +
       encodeURIComponent(targetUrl)
     );
   }
@@ -843,7 +833,7 @@
           '<img src="' + escapeHtml(primarySrc) + '" ' +
             'onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + escapeHtml(backupSrc) + '\';}" ' +
             'alt="Código QR escaneable" ' +
-            'style="width:104px;height:104px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;padding:4px;display:block;" />' +
+            'style="width:112px;height:112px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;padding:4px;display:block;" />' +
         '</a>' +
         '<a href="' + escapeHtml(targetUrl) + '" target="_blank" rel="noopener noreferrer" style="display:block;font-size:0.7rem;color:#1d4ed8;font-weight:700;margin-top:0.25rem;text-decoration:underline;">' +
           escapeHtml(captionText || "Abrir enlace QR") +
@@ -852,14 +842,10 @@
     );
   }
 
-  function renderPublicQrVerificationModal(rawQrToken) {
-    const decoded = decodeBase64UrlUtf8(rawQrToken);
-    let info = null;
-    try {
-      info = JSON.parse(decoded);
-    } catch (_) {
-      info = null;
-    }
+  function renderPublicQrVerificationModal(rawQrParam) {
+    const rawStr = String(rawQrParam || "").trim();
+    const parts = rawStr.split("|");
+    const kind = parts[0] || "";
 
     const existing = document.getElementById("nexora-public-qr-banner");
     if (existing) existing.remove();
@@ -870,48 +856,43 @@
     card.style.cssText =
       "max-width:720px;margin:1.25rem auto;padding:1.25rem 1.4rem;background:#ffffff;border:2px solid #1d4ed8;border-radius:14px;box-shadow:0 12px 30px rgba(15,23,42,0.14);color:#0f172a;";
 
-    if (!info || typeof info !== "object") {
+    if (kind === "OBI") {
+      card.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">' +
+          '<div>' +
+            '<span class="pill-tag">Obituario Digital Verificado</span>' +
+            '<h3 style="margin-top:0.35rem;font-size:1.25rem;color:#0f172a;">En memoria de ' + escapeHtml(parts[3] || "") + '</h3>' +
+            (parts[2] ? '<p style="font-size:0.84rem;color:#1d4ed8;font-weight:700;">' + escapeHtml(parts[2]) + '</p>' : '') +
+          '</div>' +
+          '<button type="button" class="btn-back" onclick="document.getElementById(\'nexora-public-qr-banner\').remove()">Cerrar</button>' +
+        '</div>' +
+        '<div style="margin-top:0.75rem;padding:0.85rem;background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;font-size:0.9rem;line-height:1.55;">' +
+          '<div><strong>Código:</strong> ' + escapeHtml(parts[1] || "—") + '</div>' +
+          '<div><strong>Sala / Velación:</strong> ' + escapeHtml(parts[4] || "—") + ' (' + escapeHtml(parts[5] || "Por confirmar") + ')</div>' +
+          '<div><strong>Destino final:</strong> ' + escapeHtml(parts[6] || "Por confirmar") + '</div>' +
+        '</div>';
+    } else if (kind === "PRF") {
+      card.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">' +
+          '<div>' +
+            '<span class="pill-tag">Proforma / Contratación Verificada</span>' +
+            '<h3 style="margin-top:0.35rem;font-size:1.22rem;color:#0f172a;">Documento ' + escapeHtml(parts[1] || "") + '</h3>' +
+            (parts[2] ? '<p style="font-size:0.84rem;color:#1d4ed8;font-weight:700;">' + escapeHtml(parts[2]) + '</p>' : '') +
+          '</div>' +
+          '<button type="button" class="btn-back" onclick="document.getElementById(\'nexora-public-qr-banner\').remove()">Cerrar</button>' +
+        '</div>' +
+        '<div style="margin-top:0.75rem;padding:0.85rem;background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;font-size:0.9rem;line-height:1.55;">' +
+          '<div><strong>Familiar / Cliente:</strong> ' + escapeHtml(parts[3] || "—") + '</div>' +
+          '<div><strong>Servicio contratado:</strong> ' + escapeHtml(parts[4] || "—") + '</div>' +
+          '<div><strong>Total:</strong> <strong style="color:#1d4ed8;">$' + Number(parts[5] || 0).toFixed(2) + ' USD</strong> • <strong>Saldo pendiente:</strong> $' + Number(parts[6] || 0).toFixed(2) + ' USD</div>' +
+        '</div>';
+    } else {
       card.innerHTML =
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;">' +
           '<div><span class="pill-tag">Verificación QR</span><h3 style="margin-top:0.35rem;font-size:1.15rem;">Documento verificado en ' + escapeHtml(NEXORA_CONFIG.APP_NAME) + '</h3></div>' +
           '<button type="button" class="btn-back" onclick="document.getElementById(\'nexora-public-qr-banner\').remove()">Cerrar</button>' +
         '</div>' +
         '<p style="font-size:0.9rem;color:#475569;margin-top:0.5rem;">Código escaneado correctamente.</p>';
-    } else if (info.t === "OBI") {
-      card.innerHTML =
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">' +
-          '<div>' +
-            '<span class="pill-tag">Obituario Digital Verificado</span>' +
-            '<h3 style="margin-top:0.35rem;font-size:1.25rem;color:#0f172a;">En memoria de ' + escapeHtml(info.n || "") + '</h3>' +
-            (info.e ? '<p style="font-size:0.84rem;color:#1d4ed8;font-weight:700;">' + escapeHtml(info.e) + '</p>' : '') +
-          '</div>' +
-          '<button type="button" class="btn-back" onclick="document.getElementById(\'nexora-public-qr-banner\').remove()">Cerrar</button>' +
-        '</div>' +
-        '<div style="margin-top:0.75rem;padding:0.85rem;background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;font-size:0.9rem;line-height:1.55;">' +
-          (info.f ? '<div><strong>Fechas:</strong> ' + escapeHtml(info.f) + '</div>' : '') +
-          '<div><strong>Sala / Velación:</strong> ' + escapeHtml(info.s || "—") + ' (' + escapeHtml(info.v || "Por confirmar") + ')</div>' +
-          '<div><strong>Ceremonia:</strong> ' + escapeHtml(info.c || "Por confirmar") + '</div>' +
-          '<div><strong>Destino final:</strong> ' + escapeHtml(info.d || "Por confirmar") + '</div>' +
-          (info.m ? '<div style="margin-top:0.45rem;font-style:italic;color:#334155;">“' + escapeHtml(info.m) + '”</div>' : '') +
-        '</div>';
-    } else {
-      card.innerHTML =
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">' +
-          '<div>' +
-            '<span class="pill-tag">Proforma / Contratación Verificada</span>' +
-            '<h3 style="margin-top:0.35rem;font-size:1.22rem;color:#0f172a;">Documento ' + escapeHtml(info.id || "") + '</h3>' +
-            (info.e ? '<p style="font-size:0.84rem;color:#1d4ed8;font-weight:700;">' + escapeHtml(info.e) + (info.r ? ' • RUC: ' + escapeHtml(info.r) : '') + '</p>' : '') +
-          '</div>' +
-          '<button type="button" class="btn-back" onclick="document.getElementById(\'nexora-public-qr-banner\').remove()">Cerrar</button>' +
-        '</div>' +
-        '<div style="margin-top:0.75rem;padding:0.85rem;background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;font-size:0.9rem;line-height:1.55;">' +
-          '<div><strong>Familiar / Cliente:</strong> ' + escapeHtml(info.c || "—") + '</div>' +
-          (info.fa ? '<div><strong>Fallecido/a:</strong> ' + escapeHtml(info.fa) + '</div>' : '') +
-          '<div><strong>Servicio contratado:</strong> ' + escapeHtml(info.s || "—") + '</div>' +
-          (info.sa ? '<div><strong>Sala:</strong> ' + escapeHtml(info.sa) + '</div>' : '') +
-          '<div><strong>Total:</strong> <strong style="color:#1d4ed8;">$' + Number(info.tot || 0).toFixed(2) + ' USD</strong> • <strong>Saldo pendiente:</strong> $' + Number(info.sal || 0).toFixed(2) + ' USD</div>' +
-          (info.fe ? '<div><strong>Fecha de emisión:</strong> ' + escapeHtml(info.fe) + '</div>' : '') +
-        '</div>';
     }
 
     host.insertBefore(card, host.firstChild);
@@ -1113,10 +1094,6 @@
     if (e.direccion) parts.push(e.direccion);
     return parts.join(" • ");
   }
-
-  // ==========================================================================
-  // DESCUENTO AUTOMÁTICO DE SALDOS EN BODEGA / INVENTARIO AL CONCRETAR VENTA
-  // ==========================================================================
 
   function descontarSaldoInventarioPorSku(data, skuRaw, cantidadRaw) {
     const sku = String(skuRaw || "").trim().toUpperCase();
@@ -1731,10 +1708,6 @@
       alerta3Dias: Boolean(licStatus.alerta_3dias)
     });
   }
-
-  // ==========================================================================
-  // FÓRMULAS Y CÁLCULOS OPERATIVOS DE FUNERARIA (PROFORMAS Y FACTURAS REALES)
-  // ==========================================================================
 
   function calcularDesgloseActual() {
     const srv = document.getElementById("prof-servicio")?.value || "Inhumación Integral";
@@ -2985,7 +2958,7 @@
     await clearActiveSystemSession(false);
 
     const params = new URLSearchParams(window.location.search);
-    const qrToken = params.get("qr") || "";
+    const qrToken = params.get("q") || params.get("qr") || "";
     const modo = (params.get("modo") || "").toLowerCase();
     const plan = params.get("plan") || "";
 
