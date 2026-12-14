@@ -780,7 +780,7 @@
       .replace(/\|/g, "/")
       .replace(/\s+/g, " ")
       .trim()
-      .slice(0, maxLen || 45);
+      .slice(0, maxLen || 60);
   }
 
   function buildQrShareLink(compactPayloadObj) {
@@ -790,7 +790,7 @@
       pipeText = [
         "OBI",
         compactField(p.id, 16),
-        compactField(p.e, 32),
+        compactField(p.e, 60),
         compactField(p.n, 36),
         compactField(p.s, 28),
         compactField(p.v, 24),
@@ -800,7 +800,7 @@
       pipeText = [
         "PRF",
         compactField(p.id, 18),
-        compactField(p.e, 32),
+        compactField(p.e, 60),
         compactField(p.c, 32),
         compactField(p.s, 28),
         Number(p.tot || 0).toFixed(2),
@@ -858,7 +858,7 @@
 
     if (kind === "OBI") {
       card.innerHTML =
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;">' +
           '<div>' +
             '<span class="pill-tag">Obituario Digital Verificado</span>' +
             '<h3 style="margin-top:0.35rem;font-size:1.25rem;color:#0f172a;">En memoria de ' + escapeHtml(parts[3] || "") + '</h3>' +
@@ -873,7 +873,7 @@
         '</div>';
     } else if (kind === "PRF") {
       card.innerHTML =
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;">' +
           '<div>' +
             '<span class="pill-tag">Proforma / Contratación Verificada</span>' +
             '<h3 style="margin-top:0.35rem;font-size:1.22rem;color:#0f172a;">Documento ' + escapeHtml(parts[1] || "") + '</h3>' +
@@ -888,7 +888,7 @@
         '</div>';
     } else {
       card.innerHTML =
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;">' +
           '<div><span class="pill-tag">Verificación QR</span><h3 style="margin-top:0.35rem;font-size:1.15rem;">Documento verificado en ' + escapeHtml(NEXORA_CONFIG.APP_NAME) + '</h3></div>' +
           '<button type="button" class="btn-back" onclick="document.getElementById(\'nexora-public-qr-banner\').remove()">Cerrar</button>' +
         '</div>' +
