@@ -801,37 +801,56 @@
     const info = currentDashboardState;
     const isExpired = info.estado === "vencida";
 
+    const companyTitle = emp.razonSocial || info.clientName || "Empresa";
+
     const logoHtml = emp.logo
-      ? '<img src="' + escapeHtml(emp.logo) + '" alt="Logo empresa" style="width:42px;height:42px;object-fit:contain;border-radius:8px;background:#ffffff;padding:3px;border:1px solid rgba(148,163,184,0.35);flex-shrink:0;" />'
-      : '<div style="width:42px;height:42px;border-radius:8px;background:#1d4ed8;color:#ffffff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.98rem;flex-shrink:0;">' + escapeHtml(getEmpresaInitials(emp.razonSocial)) + '</div>';
+      ? '<img src="' +
+        escapeHtml(emp.logo) +
+        '" alt="Logo empresa" style="width:54px;height:54px;object-fit:contain;border-radius:50%;background:#ffffff;padding:4px;border:2px solid rgba(147,197,253,0.45);flex-shrink:0;box-shadow:0 4px 12px rgba(0,0,0,0.22);" />'
+      : '<div style="width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,#2563eb 0%,#1d4ed8 100%);color:#ffffff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.15rem;letter-spacing:0.03em;flex-shrink:0;border:2px solid rgba(147,197,253,0.45);box-shadow:0 4px 12px rgba(0,0,0,0.22);">' +
+        escapeHtml(getEmpresaInitials(companyTitle)) +
+        "</div>";
+
+    const contactParts = [];
+    if (emp.ruc) contactParts.push('RUC: <strong style="color:#f8fafc;">' + escapeHtml(emp.ruc) + "</strong>");
+    else contactParts.push("RUC no registrado");
+    if (emp.telefonos) contactParts.push("Tel: " + escapeHtml(emp.telefonos));
+    if (emp.correo || info.email) contactParts.push(escapeHtml(emp.correo || info.email));
+    if (emp.direccion) contactParts.push(escapeHtml(emp.direccion));
 
     const actionBtnLabel = isMiCuentaViewOpen ? "← Regresar al módulo" : "Mi Cuenta";
     const actionBtnHandler = isMiCuentaViewOpen ? "nexoraCloseMiCuenta()" : "nexoraOpenMiCuenta()";
 
     host.innerHTML =
-      '<div style="background:linear-gradient(90deg,#0b172a 0%,#10203a 100%);color:#f8fafc;border:1px solid rgba(148,163,184,0.25);border-radius:12px;padding:0.65rem 1rem;margin-bottom:0.85rem;display:flex;justify-content:space-between;align-items:center;gap:0.85rem;flex-wrap:wrap;overflow:hidden;">' +
-        '<div style="display:flex;align-items:center;gap:0.75rem;min-width:240px;flex:1;">' +
-          logoHtml +
-          '<div style="line-height:1.25;">' +
-            '<div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
-              '<span style="font-size:0.98rem;font-weight:800;color:#ffffff;">' + escapeHtml(emp.razonSocial || info.clientName || "Empresa") + '</span>' +
-              '<span style="font-size:0.72rem;font-weight:700;background:#1d4ed8;color:#ffffff;padding:0.14rem 0.55rem;border-radius:999px;">' + escapeHtml(isExpired ? "Caducada" : info.plan) + '</span>' +
-              '<span style="font-size:0.72rem;color:#93c5fd;font-weight:600;">' + escapeHtml(info.licenseCode) + ' • Vence: ' + escapeHtml(formatDateShort(info.fechaVencimiento)) + '</span>' +
-            '</div>' +
-            '<div style="font-size:0.78rem;color:#cbd5e1;margin-top:0.18rem;">' +
-              (emp.ruc ? 'RUC: <strong style="color:#ffffff;">' + escapeHtml(emp.ruc) + '</strong> • ' : 'RUC no registrado • ') +
-              (emp.telefonos ? 'Tel: ' + escapeHtml(emp.telefonos) + ' • ' : '') +
-              escapeHtml(emp.correo || info.email) +
-              (emp.direccion ? ' • ' + escapeHtml(emp.direccion) : '') +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">' +
-          '<button type="button" class="btn-back" style="padding:0.38rem 0.85rem;font-size:0.78rem;background:#1e293b;color:#f8fafc;border-color:#475569;" onclick="' + actionBtnHandler + '">' +
-            escapeHtml(actionBtnLabel) +
-          '</button>' +
-        '</div>' +
-      '</div>';
+      '<div style="max-width:1180px;margin:0 auto 0.95rem auto;padding:0 0.25rem;">' +
+        '<div style="background:linear-gradient(120deg,#091426 0%,#0f223f 55%,#132a4e 100%);color:#f8fafc;border:1px solid rgba(148,163,184,0.28);border-radius:14px;padding:1.05rem 1.35rem;display:flex;justify-content:space-between;align-items:center;gap:1.1rem;flex-wrap:wrap;overflow:hidden;box-shadow:0 8px 24px rgba(2,6,23,0.16);">' +
+          '<div style="display:flex;align-items:center;gap:1rem;min-width:260px;flex:1;">' +
+            logoHtml +
+            '<div style="line-height:1.3;min-width:0;">' +
+              '<div style="font-size:1.32rem;font-weight:800;letter-spacing:0.02em;color:#ffffff;text-transform:uppercase;">' +
+                escapeHtml(companyTitle) +
+              "</div>" +
+              '<div style="font-size:0.88rem;font-weight:500;color:#7dd3fc;margin-top:0.18rem;">' +
+                contactParts.join(' <span style="color:#64748b;">|</span> ') +
+              "</div>" +
+              '<div style="display:flex;align-items:center;gap:0.55rem;flex-wrap:wrap;margin-top:0.42rem;font-size:0.78rem;color:#cbd5e1;">' +
+                '<span style="font-weight:700;background:#1d4ed8;color:#ffffff;padding:0.16rem 0.6rem;border-radius:999px;">' +
+                  escapeHtml(isExpired ? "Caducada" : info.plan) +
+                "</span>" +
+                '<span>Código: <strong style="color:#f8fafc;">' + escapeHtml(info.licenseCode) + "</strong></span>" +
+                '<span>• Vence: <strong style="color:#f8fafc;">' + escapeHtml(formatDateShort(info.fechaVencimiento)) + "</strong></span>" +
+              "</div>" +
+            "</div>" +
+          "</div>" +
+          '<div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
+            '<button type="button" class="btn-back" style="padding:0.46rem 0.95rem;font-size:0.82rem;font-weight:700;background:#1e293b;color:#f8fafc;border-color:#64748b;border-radius:8px;" onclick="' +
+              actionBtnHandler +
+            '">' +
+              escapeHtml(actionBtnLabel) +
+            "</button>" +
+          "</div>" +
+        "</div>" +
+      "</div>";
 
     bindReturnToModuleButtons();
     collapseDuplicateSessionCardInsideDashboard();
