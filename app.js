@@ -1,5 +1,5 @@
 // ============================================================================
-// NEXORA SUITE - APP.JS (OPERACIÓN FUNERARIA COMPLETA • 8 MÓDULOS + 2 PLANES)
+// NEXORA SUITE - APP.JS (SINCRONIZACIÓN EN SUPABASE POR CUENTA + 8 MÓDULOS)
 // Administradora principal: nexoraec@yahoo.com
 // Cuenta interna de pruebas con acceso completo: nexoraecpruebas@yahoo.com
 // ============================================================================
@@ -19,7 +19,8 @@
     REDIRECT_URL_AFTER_LOGIN: "",
     SESSION_STORAGE_KEY: "nexora_suite_active_session_v1",
     USED_PWD_STORAGE_KEY: "nexora_suite_used_pwd_v1",
-    PENDING_LICENSE_KEY: "nexora_suite_pending_license_v1"
+    PENDING_LICENSE_KEY: "nexora_suite_pending_license_v1",
+    WORKSPACE_TABLE: "nexora_workspace_datos"
   });
 
   const IVA_RATE = 0.15;
@@ -60,7 +61,7 @@
       id: "proformas",
       title: "Proformas y Cotizaciones",
       badge: "Comercial",
-      desc: "Cotiza servicios, sala, cofre/urna, traslado, adicionales, abono inicial, IVA (15%), saldo pendiente y QR de contratación.",
+      desc: "Cotiza servicio, sala, cofre/urna, traslado, adicionales, abono inicial, IVA (15%), saldo pendiente y QR de contratación.",
       minTier: "esencial",
       requiredPlanLabel: "Plan Esencial"
     },
@@ -131,6 +132,33 @@
   let recoveryHandled = false;
   let currentDashboardState = null;
   let activeSystemUser = null;
+  let memoryWorkspaceCache = null;
+
+  function createEmptyWorkspace() {
+    return {
+      proformas: [],
+      expedientes: [],
+      obituarios: [],
+      salas: [],
+      inventario: [],
+      facturas: [],
+      transferencias: []
+    };
+  }
+
+  function normalizeWorkspaceShape(raw) {
+    const base = createEmptyWorkspace();
+    if (!raw || typeof raw !== "object") return base;
+    return {
+      proformas: Array.isArray(raw.proformas) ? raw.proformas : [],
+      expedientes: Array.isArray(raw.expedientes) ? raw.expedientes : [],
+      obituarios: Array.isArray(raw.obituarios) ? raw.obituarios : [],
+      salas: Array.isArray(raw.salas) ? raw.salas : [],
+      inventario: Array.isArray(raw.inventario) ? raw.inventario : [],
+      facturas: Array.isArray(raw.facturas) ? raw.facturas : [],
+      transferencias: Array.isArray(raw.transferencias) ? raw.transferencias : []
+    };
+  }
 
   function escapeHtml(value) {
     return String(value ?? "")
@@ -156,13 +184,13 @@
   function getPlanLimitsDescription(info) {
     const p = String((info && info.plan) || "").toLowerCase();
     if (p.includes("demo")) {
-      return "Demo Completa (3 días): Todos los 8 módulos habilitados con espacio limpio (0 registros iniciales) para probar con casos reales.";
+      return "Demo Completa (3 días): Todos los 8 módulos habilitados con sincronización en la nube por cuenta.";
     }
     const tier = resolvePlanTier(info && info.plan);
     if (tier === "corporativo") {
-      return "Plan Corporativo ($79/mes): Usuarios y sucursales ilimitados • Los 8 módulos activos (Inventario, Facturación/Gastos, Reportes y Multi-Bodega).";
+      return "Plan Corporativo ($79/mes): Usuarios y sucursales ilimitados • Los 8 módulos activos con datos sincronizados entre dispositivos.";
     }
-    return "Plan Esencial ($39/mes): Hasta 3 usuarios • 1 sede principal • Módulos activos: Proformas y Cotizaciones, Expedientes y Clientes, Obituario Digital QR y Salas de Velación.";
+    return "Plan Esencial ($39/mes): Hasta 3 usuarios • 1 sede principal • Módulos activos sincronizados en la nube por cuenta.";
   }
 
   function getSupabaseClient() {
@@ -338,51 +366,105 @@
     syncSystemNavigationLock();
   }
 
+  // ==========================================================================
+  // PERSISTENCIA MULTIDISPOSITIVO POR CUENTA (SUPABASE + CACHÉ LOCAL)
+  // ==========================================================================
+
   function getAccountStorageKey(email) {
     const norm = normalizeEmail(email || (currentDashboardState && currentDashboardState.email) || "invitado");
     return "nexora_suite_account_data_v3_" + encodeURIComponent(norm);
   }
 
-  function getWorkspaceData() {
-    const email = (currentDashboardState && currentDashboardState.email) || "";
+  function readLocalWorkspace(email) {
     const key = getAccountStorageKey(email);
     try {
       const raw = localStorage.getItem(key);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === "object") {
-          return {
-            proformas: Array.isArray(parsed.proformas) ? parsed.proformas : [],
-            expedientes: Array.isArray(parsed.expedientes) ? parsed.expedientes : [],
-            obituarios: Array.isArray(parsed.obituarios) ? parsed.obituarios : [],
-            salas: Array.isArray(parsed.salas) ? parsed.salas : [],
-            inventario: Array.isArray(parsed.inventario) ? parsed.inventario : [],
-            facturas: Array.isArray(parsed.facturas) ? parsed.facturas : [],
-            transferencias: Array.isArray(parsed.transferencias) ? parsed.transferencias : []
-          };
-        }
+        return normalizeWorkspaceShape(JSON.parse(raw));
       }
     } catch (_) {}
+    return createEmptyWorkspace();
+  }
 
-    const empty = {
-      proformas: [],
-      expedientes: [],
-      obituarios: [],
-      salas: [],
-      inventario: [],
-      facturas: [],
-      transferencias: []
-    };
-    saveWorkspaceData(empty);
-    return empty;
+  function writeLocalWorkspace(email, data) {
+    const key = getAccountStorageKey(email);
+    try {
+      localStorage.setItem(key, JSON.stringify(normalizeWorkspaceShape(data)));
+    } catch (_) {}
+  }
+
+  async function syncWorkspaceFromCloud(email) {
+    const normEmail = normalizeEmail(email);
+    if (!normEmail) {
+      memoryWorkspaceCache = createEmptyWorkspace();
+      return memoryWorkspaceCache;
+    }
+
+    const localFallback = readLocalWorkspace(normEmail);
+    memoryWorkspaceCache = localFallback;
+
+    const sb = getSupabaseClient();
+    if (!sb) return memoryWorkspaceCache;
+
+    try {
+      const res = await sb
+        .from(NEXORA_CONFIG.WORKSPACE_TABLE)
+        .select("workspace_json")
+        .eq("user_email", normEmail)
+        .maybeSingle();
+
+      if (!res.error && res.data && res.data.workspace_json) {
+        const cloudData = normalizeWorkspaceShape(res.data.workspace_json);
+        memoryWorkspaceCache = cloudData;
+        writeLocalWorkspace(normEmail, cloudData);
+        return cloudData;
+      }
+    } catch (err) {
+      console.warn("No se pudo cargar workspace desde Supabase:", err);
+    }
+
+    return memoryWorkspaceCache;
+  }
+
+  async function pushWorkspaceToCloud(email, data) {
+    const normEmail = normalizeEmail(email);
+    const clean = normalizeWorkspaceShape(data);
+    memoryWorkspaceCache = clean;
+    writeLocalWorkspace(normEmail, clean);
+
+    const sb = getSupabaseClient();
+    if (!sb || !normEmail) return;
+
+    try {
+      const uid = (activeSystemUser && activeSystemUser.id) || null;
+      await sb.from(NEXORA_CONFIG.WORKSPACE_TABLE).upsert(
+        {
+          user_email: normEmail,
+          user_id: uid,
+          workspace_json: clean,
+          updated_at: new Date().toISOString()
+        },
+        { onConflict: "user_email" }
+      );
+    } catch (err) {
+      console.warn("No se pudo sincronizar workspace con Supabase:", err);
+    }
+  }
+
+  function getWorkspaceData() {
+    const email = normalizeEmail((currentDashboardState && currentDashboardState.email) || (activeSystemUser && activeSystemUser.email) || "");
+    if (!memoryWorkspaceCache) {
+      memoryWorkspaceCache = readLocalWorkspace(email);
+    }
+    return normalizeWorkspaceShape(memoryWorkspaceCache);
   }
 
   function saveWorkspaceData(data) {
-    const email = (currentDashboardState && currentDashboardState.email) || "";
-    const key = getAccountStorageKey(email);
-    try {
-      localStorage.setItem(key, JSON.stringify(data));
-    } catch (_) {}
+    const email = normalizeEmail((currentDashboardState && currentDashboardState.email) || (activeSystemUser && activeSystemUser.email) || "");
+    const clean = normalizeWorkspaceShape(data);
+    memoryWorkspaceCache = clean;
+    writeLocalWorkspace(email, clean);
+    pushWorkspaceToCloud(email, clean);
   }
 
   function buildQrImageUrl(payloadText) {
@@ -393,6 +475,7 @@
     const sb = getSupabaseClient();
     activeSystemUser = null;
     currentDashboardState = null;
+    memoryWorkspaceCache = null;
 
     try {
       if (sb) await sb.auth.signOut();
@@ -934,6 +1017,8 @@
       );
     } catch (_) {}
 
+    await syncWorkspaceFromCloud(user.email);
+
     renderClientDashboard({
       email: user.email,
       clientName: saasTestAdmin ? "Cuenta Operativa Completa" : (meta.nombre_cliente || user.email),
@@ -1374,8 +1459,8 @@
       '</div>' +
       '<p style="font-size:0.92rem;color:#475569;margin-top:0.35rem;">' + escapeHtml(mod.desc) + '</p>' +
       '<div class="exec-module-summary">' +
-        '<div class="exec-highlight-card"><small>Estado del módulo</small><strong>' + escapeHtml(statusLabel) + '</strong><span>Operativo en la nube</span></div>' +
-        '<div class="exec-highlight-card"><small>Registros en cuenta</small><strong>' + escapeHtml(countLabel) + '</strong><span>Sincronizados por usuario</span></div>' +
+        '<div class="exec-highlight-card"><small>Estado del módulo</small><strong>' + escapeHtml(statusLabel) + '</strong><span>Nube + local activo</span></div>' +
+        '<div class="exec-highlight-card"><small>Registros en cuenta</small><strong>' + escapeHtml(countLabel) + '</strong><span>Aislado por usuario</span></div>' +
         '<div class="exec-highlight-card"><small>Cobertura del plan</small><strong>' + escapeHtml(currentDashboardState.plan) + '</strong><span>' + escapeHtml(currentDashboardState.licenseCode) + '</span></div>' +
       '</div>'
     );
@@ -1996,6 +2081,7 @@
     const sb = getSupabaseClient();
     activeSystemUser = null;
     currentDashboardState = null;
+    memoryWorkspaceCache = null;
     try {
       if (sb) await sb.auth.signOut();
       sessionStorage.removeItem(NEXORA_CONFIG.SESSION_STORAGE_KEY);
@@ -2045,17 +2131,21 @@
       const existing = await sb.auth.getSession();
       const existingUser = existing?.data?.session?.user || null;
       updateHeaderSessionButton(existingUser);
-      if (existingUser && !isAdminEmail(existingUser.email) && !isSaasTestAdminEmail(existingUser.email)) {
-        const rpcLic = await sb.rpc("nexora_estado_licencia_cliente", { p_correo: existingUser.email });
-        const st = String(rpcLic?.data?.estado || "").toLowerCase();
-        const exp = Boolean(rpcLic?.data?.fecha_vencimiento) && new Date(rpcLic.data.fecha_vencimiento).getTime() <= Date.now();
-        if (rpcLic?.data?.ok === false || st === "vencida" || st === "inactiva" || exp) {
-          await blockInactiveOrExpiredSession(
-            existingUser.email,
-            "Tu demo o licencia para " + existingUser.email + " se encuentra vencida o inactiva."
-          );
-          return;
+      if (existingUser && !isAdminEmail(existingUser.email)) {
+        if (!isSaasTestAdminEmail(existingUser.email)) {
+          const rpcLic = await sb.rpc("nexora_estado_licencia_cliente", { p_correo: existingUser.email });
+          const st = String(rpcLic?.data?.estado || "").toLowerCase();
+          const exp = Boolean(rpcLic?.data?.fecha_vencimiento) && new Date(rpcLic.data.fecha_vencimiento).getTime() <= Date.now();
+          if (rpcLic?.data?.ok === false || st === "vencida" || st === "inactiva" || exp) {
+            await blockInactiveOrExpiredSession(
+              existingUser.email,
+              "Tu demo o licencia para " + existingUser.email + " se encuentra vencida o inactiva."
+            );
+            return;
+          }
         }
+        await handleAuthenticatedUser(existingUser);
+        return;
       }
     }
 
