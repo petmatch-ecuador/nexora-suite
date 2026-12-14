@@ -1,5 +1,5 @@
 // ============================================================================
-// NEXORA SUITE - APP.JS (SINCRONIZACIÓN EN SUPABASE POR CUENTA + CIERRE AL SALIR)
+// NEXORA SUITE - APP.JS (SINCRONIZACIÓN EN SUPABASE + BOTÓN ÚNICO DE LOGOUT)
 // Administradora principal: nexoraec@yahoo.com
 // Cuenta interna de pruebas con acceso completo: nexoraecpruebas@yahoo.com
 // ============================================================================
@@ -255,52 +255,24 @@
     updateHeaderSessionButton(null);
   }
 
-  function ensureLogoutButtonsInViews() {
-    ["view-dashboard", "view-admin"].forEach(function (viewId) {
-      const view = document.getElementById(viewId);
-      if (!view) return;
-      let btn = document.getElementById("btn-inline-logout-" + viewId);
-      if (!btn) {
-        btn = document.createElement("button");
-        btn.id = "btn-inline-logout-" + viewId;
-        btn.type = "button";
-        btn.className = "btn-back";
-        btn.textContent = "Cerrar sesión";
-        btn.style.cssText =
-          "background:#dc2626;color:#ffffff;border:none;padding:0.5rem 1rem;border-radius:8px;font-weight:700;cursor:pointer;margin-bottom:0.75rem;";
-        btn.onclick = function () {
-          window.nexoraLogout();
-        };
-        const headerTarget =
-          view.querySelector(".dashboard-header, .admin-header, header, h2, h1") ||
-          view.firstElementChild;
-        if (headerTarget && headerTarget.parentNode) {
-          headerTarget.parentNode.insertBefore(btn, headerTarget.nextSibling);
-        } else {
-          view.prepend(btn);
-        }
-      }
-    });
-  }
-
   function updateHeaderSessionButton(user) {
     const loginBtn = document.getElementById("btn-top-login");
     const navLinks = document.getElementById("header-nav-links");
     const demoBtn = document.getElementById("btn-top-demo");
     const loginGoMainBtn = document.getElementById("btn-login-go-main");
 
+    // Limpiar cualquier botón inyectado previamente si existiera
+    ["view-dashboard", "view-admin"].forEach(function (viewId) {
+      const extraBtn = document.getElementById("btn-inline-logout-" + viewId);
+      if (extraBtn) extraBtn.remove();
+    });
+
     if (user && user.email) {
       if (navLinks) navLinks.style.display = "none";
       if (demoBtn) demoBtn.style.display = "none";
       if (loginGoMainBtn) loginGoMainBtn.style.display = "none";
-      ensureLogoutButtonsInViews();
-      if (loginBtn) {
-        loginBtn.style.display = "";
-        loginBtn.textContent = "Cerrar sesión";
-        loginBtn.onclick = function () {
-          window.nexoraLogout();
-        };
-      }
+      // Ocultar el botón del encabezado superior porque la vista ya tiene su único botón "Cerrar Sesión"
+      if (loginBtn) loginBtn.style.display = "none";
     } else {
       if (navLinks) navLinks.style.display = "";
       if (demoBtn) demoBtn.style.display = "";
@@ -2144,7 +2116,6 @@
       }
     }
 
-    // Al cargar o recargar app.html, se parte con sesión limpia en la vista solicitada
     if (sb) {
       try {
         await sb.auth.signOut({ scope: "local" });
