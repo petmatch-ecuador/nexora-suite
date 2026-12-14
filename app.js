@@ -1,5 +1,5 @@
 // ============================================================================
-// NEXORA SUITE - APP.JS (AISLAMIENTO POR CUENTA + NUBE SUPABASE + WHATSAPP CLIENTE)
+// NEXORA SUITE - APP.JS (AISLAMIENTO POR CUENTA + NUBE SUPABASE + EMPRESA FIJA)
 // Administradora principal: nexoraec@yahoo.com
 // Cuenta interna de pruebas con acceso completo: nexoraecpruebas@yahoo.com
 // ============================================================================
@@ -133,6 +133,7 @@
   let activeSystemUser = null;
   let memoryWorkspaceCache = null;
   let lastSyncStatusText = "Sincronizado";
+  let isEditingEmpresaHeader = false;
 
   function createEmptyEmpresaInfo() {
     return {
@@ -287,6 +288,7 @@
     activeSystemUser = null;
     currentDashboardState = null;
     memoryWorkspaceCache = null;
+    isEditingEmpresaHeader = false;
     lastSyncStatusText = "Sesión cerrada";
 
     try {
@@ -422,7 +424,6 @@
     }
   }
 
-  // Normaliza teléfono del cliente para wa.me (ej: 0991234567 -> 593991234567)
   function formatWhatsAppPhone(rawPhone) {
     let digits = String(rawPhone || "").replace(/\D/g, "");
     if (!digits) return "";
@@ -449,7 +450,6 @@
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
-  // Envío exclusivo a la administradora de Nexora Suite (compras/licencias)
   function openWhatsAppAdmin(messageText) {
     openWhatsAppToRecipient(NEXORA_CONFIG.WHATSAPP_NUMBER, messageText);
   }
@@ -613,6 +613,87 @@
 
   function buildQrImageUrl(payloadText) {
     return "https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=" + encodeURIComponent(payloadText);
+  }
+
+  // ==========================================================================
+  // ENCABEZADO FIJO DE EMPRESA EN EL PANEL (CONFIGURACIÓN ÚNICA Y EDITABLE)
+  // ==========================================================================
+
+  function renderEmpresaFixedBanner() {
+    const host = document.getElementById("empresa-header-banner");
+    if (!host) return;
+    const emp = ensureEmpresaDefaults(getWorkspaceData()).empresa;
+
+    const summaryHtml =
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">' +
+        '<div>' +
+          '<div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#93c5fd;">Datos de Empresa Emisora (Encabezado Fijo)</div>' +
+          '<div style="font-size:1.05rem;font-weight:800;color:#ffffff;margin-top:0.15rem;">' + escapeHtml(emp.razonSocial || "Empresa sin configurar") + '</div>' +
+          '<div style="font-size:0.82rem;color:#cbd5e1;margin-top:0.2rem;">' +
+            (emp.ruc ? 'RUC: <strong>' + escapeHtml(emp.ruc) + '</strong> • ' : 'RUC: <em>Pendiente</em> • ') +
+            (emp.telefonos ? 'Tel: ' + escapeHtml(emp.telefonos) + ' • ' : '') +
+            (emp.correo ? escapeHtml(emp.correo) : '') +
+            (emp.direccion ? ' • ' + escapeHtml(emp.direccion) : '') +
+          '</div>' +
+        '</div>' +
+        '<button type="button" class="btn-back" style="padding:0.38rem 0.8rem;font-size:0.8rem;background:#1e293b;color:#f8fafc;border-color:#475569;" onclick="nexoraToggleEditEmpresa()">' +
+          (isEditingEmpresaHeader ? "Cancelar edición" : "Editar datos empresa") +
+        '</button>' +
+      '</div>';
+
+    const editFormHtml = isEditingEmpresaHeader
+      ? '<div style="margin-top:0.9rem;padding-top:0.85rem;border-top:1px solid rgba(148,163,184,0.28);">' +
+          '<div class="workspace-grid-3">' +
+            '<div class="form-group" style="margin-bottom:0.55rem;"><label style="color:#e2e8f0;">Razón social / Empresa</label><input type="text" id="hdr-emp-razon" value="' + escapeHtml(emp.razonSocial) + '" placeholder="Nombre comercial o razón social" /></div>' +
+            '<div class="form-group" style="margin-bottom:0.55rem;"><label style="color:#e2e8f0;">RUC</label><input type="text" id="hdr-emp-ruc" value="' + escapeHtml(emp.ruc) + '" placeholder="1790000000001" /></div>' +
+            '<div class="form-group" style="margin-bottom:0.55rem;"><label style="color:#e2e8f0;">Teléfono(s)</label><input type="text" id="hdr-emp-telefonos" value="' + escapeHtml(emp.telefonos) + '" placeholder="099... / 02..." /></div>' +
+          '</div>' +
+          '<div class="workspace-grid-2">' +
+            '<div class="form-group" style="margin-bottom:0.65rem;"><label style="color:#e2e8f0;">Correo de la empresa</label><input type="email" id="hdr-emp-correo" value="' + escapeHtml(emp.correo) + '" placeholder="contacto@empresa.com" /></div>' +
+            '<div class="form-group" style="margin-bottom:0.65rem;"><label style="color:#e2e8f0;">Dirección</label><input type="text" id="hdr-emp-direccion" value="' + escapeHtml(emp.direccion) + '" placeholder="Ciudad, sector, calles" /></div>' +
+          '</div>' +
+          '<button type="button" class="btn-green" style="padding:0.42rem 0.9rem;font-size:0.82rem;" onclick="nexoraSaveFixedEmpresa()">Guardar Encabezado de Empresa</button>' +
+        '</div>'
+      : "";
+
+    host.innerHTML =
+      '<div style="background:#0f172a;color:#f8fafc;border:1px solid rgba(148,163,184,0.3);border-radius:12px;padding:0.9rem 1.1rem;margin-bottom:1rem;">' +
+        summaryHtml +
+        editFormHtml +
+      '</div>';
+  }
+
+  window.nexoraToggleEditEmpresa = function () {
+    isEditingEmpresaHeader = !isEditingEmpresaHeader;
+    renderEmpresaFixedBanner();
+  };
+
+  window.nexoraSaveFixedEmpresa = async function () {
+    const data = ensureEmpresaDefaults(getWorkspaceData());
+    data.empresa = {
+      razonSocial: String(document.getElementById("hdr-emp-razon")?.value || "").trim(),
+      ruc: String(document.getElementById("hdr-emp-ruc")?.value || "").trim(),
+      telefonos: String(document.getElementById("hdr-emp-telefonos")?.value || "").trim(),
+      correo: String(document.getElementById("hdr-emp-correo")?.value || "").trim(),
+      direccion: String(document.getElementById("hdr-emp-direccion")?.value || "").trim()
+    };
+    isEditingEmpresaHeader = false;
+    await saveWorkspaceData(data);
+    renderEmpresaFixedBanner();
+    const activeBtn = document.querySelector(".sidebar-mod-btn.active");
+    const activeModId = (activeBtn && activeBtn.dataset.modId) || "proformas";
+    window.nexoraSelectModule(activeModId);
+  };
+
+  function buildEmpresaSummaryLine(emp) {
+    const e = emp || createEmptyEmpresaInfo();
+    const parts = [];
+    if (e.razonSocial) parts.push(e.razonSocial);
+    if (e.ruc) parts.push("RUC: " + e.ruc);
+    if (e.telefonos) parts.push("Tel: " + e.telefonos);
+    if (e.correo) parts.push(e.correo);
+    if (e.direccion) parts.push(e.direccion);
+    return parts.join(" • ");
   }
 
   async function blockInactiveOrExpiredSession(email, reasonMessage) {
@@ -1176,43 +1257,8 @@
   }
 
   // ==========================================================================
-  // FÓRMULAS Y CÁLCULOS OPERATIVOS DE FUNERARIA + DATOS DE EMPRESA EN PROFORMA
+  // FÓRMULAS Y CÁLCULOS OPERATIVOS DE FUNERARIA
   // ==========================================================================
-
-  function leerDatosEmpresaFormulario(workspace) {
-    const baseEmp = (workspace && workspace.empresa) || createEmptyEmpresaInfo();
-    const razonEl = document.getElementById("emp-razon");
-    const rucEl = document.getElementById("emp-ruc");
-    const correoEl = document.getElementById("emp-correo");
-    const telEl = document.getElementById("emp-telefonos");
-    const dirEl = document.getElementById("emp-direccion");
-
-    return {
-      razonSocial: razonEl ? String(razonEl.value || "").trim() : baseEmp.razonSocial,
-      ruc: rucEl ? String(rucEl.value || "").trim() : baseEmp.ruc,
-      correo: correoEl ? String(correoEl.value || "").trim() : baseEmp.correo,
-      telefonos: telEl ? String(telEl.value || "").trim() : baseEmp.telefonos,
-      direccion: dirEl ? String(dirEl.value || "").trim() : baseEmp.direccion
-    };
-  }
-
-  window.nexoraSaveEmpresaProforma = async function () {
-    const data = ensureEmpresaDefaults(getWorkspaceData());
-    data.empresa = leerDatosEmpresaFormulario(data);
-    await saveWorkspaceData(data);
-    window.nexoraRefreshDesglose();
-  };
-
-  function buildEmpresaSummaryLine(emp) {
-    const e = emp || createEmptyEmpresaInfo();
-    const parts = [];
-    if (e.razonSocial) parts.push(e.razonSocial);
-    if (e.ruc) parts.push("RUC: " + e.ruc);
-    if (e.telefonos) parts.push("Tel: " + e.telefonos);
-    if (e.correo) parts.push(e.correo);
-    if (e.direccion) parts.push(e.direccion);
-    return parts.join(" • ");
-  }
 
   function calcularDesgloseActual() {
     const srv = document.getElementById("prof-servicio")?.value || "Inhumación Integral";
@@ -1243,7 +1289,7 @@
     const box = document.getElementById("prof-desglose-box");
     if (!box) return;
     const d = calcularDesgloseActual();
-    const emp = leerDatosEmpresaFormulario(getWorkspaceData());
+    const emp = ensureEmpresaDefaults(getWorkspaceData()).empresa;
 
     const empHeaderHtml =
       '<div style="margin-bottom:0.65rem;padding-bottom:0.55rem;border-bottom:1px solid rgba(148,163,184,0.25);">' +
@@ -1313,8 +1359,7 @@
     const d = calcularDesgloseActual();
     const skuVinculado = String(document.getElementById("prof-sku")?.value || "").trim().toUpperCase();
     const data = ensureEmpresaDefaults(getWorkspaceData());
-    const empresaSnapshot = leerDatosEmpresaFormulario(data);
-    data.empresa = empresaSnapshot;
+    const empresaSnapshot = Object.assign({}, data.empresa);
 
     if (skuVinculado) {
       const idx = data.inventario.findIndex(function (i) {
@@ -1379,7 +1424,6 @@
     }, 20);
   };
 
-  // Envía la proforma directamente al teléfono WhatsApp registrado del cliente (p.telefono)
   window.nexoraSendProformaWhatsApp = async function (proformaId) {
     const wData = getWorkspaceData();
     const idx = wData.proformas.findIndex(function (x) { return x.id === proformaId; });
@@ -1490,12 +1534,13 @@
     window.nexoraSelectModule("obituario");
   };
 
-  // En el obituario permite elegir el contacto en WhatsApp (o ingresar número) en lugar de enviarlo a la administradora
   window.nexoraSendObituarioWhatsApp = function (obituarioId) {
     const wData = getWorkspaceData();
     const o = wData.obituarios.find(function (x) { return x.id === obituarioId; });
     if (!o) return;
+    const emp = wData.empresa || createEmptyEmpresaInfo();
     const msg = [
+      emp.razonSocial ? "*" + emp.razonSocial.toUpperCase() + "*" : "",
       "*OBITUARIO DIGITAL — EN MEMORIA DE " + o.nombre.toUpperCase() + "*",
       "(" + o.fechasVida + ")",
       "• *Velación:* " + o.sala + " — " + o.velacion,
@@ -1503,7 +1548,7 @@
       "• *Destino final:* " + o.destinoFinal,
       "",
       "_" + o.mensaje + "_"
-    ].join("\n");
+    ].filter(Boolean).join("\n");
     openWhatsAppToRecipient("", msg);
   };
 
@@ -1723,9 +1768,9 @@
     }
 
     const wData = ensureEmpresaDefaults(getWorkspaceData());
+    const emp = wData.empresa || createEmptyEmpresaInfo();
 
     if (mod.id === "proformas") {
-      const emp = wData.empresa || createEmptyEmpresaInfo();
       const skuOptions = '<option value="">Seleccionar cofre/urna de inventario (opcional)</option>' +
         wData.inventario.map(function (i) {
           return '<option value="' + escapeHtml(i.sku) + '">' + escapeHtml(i.sku) + ' — ' + escapeHtml(i.modelo) + ' (Stock: ' + Number(i.stock) + ')</option>';
@@ -1765,21 +1810,6 @@
 
       box.innerHTML =
         buildExecutiveHeaderHtml(mod, wData.proformas.length + " registrados", "Habilitado") +
-        '<div class="saved-list-item" style="margin-bottom:1rem;background:#f8fafc;border-color:#cbd5e1;">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.65rem;">' +
-            '<strong style="font-size:0.92rem;color:#0f172a;">Datos de la empresa emisora (aparecen en proformas y WhatsApp)</strong>' +
-            '<button type="button" class="btn-back" style="padding:0.28rem 0.7rem;font-size:0.78rem;" onclick="nexoraSaveEmpresaProforma()">Guardar datos empresa</button>' +
-          '</div>' +
-          '<div class="workspace-grid-3">' +
-            '<div class="form-group" style="margin-bottom:0.55rem;"><label>Razón social / Empresa</label><input type="text" id="emp-razon" value="' + escapeHtml(emp.razonSocial) + '" placeholder="Funeraria / Razón social" oninput="nexoraRefreshDesglose()" /></div>' +
-            '<div class="form-group" style="margin-bottom:0.55rem;"><label>RUC</label><input type="text" id="emp-ruc" value="' + escapeHtml(emp.ruc) + '" placeholder="1790000000001" oninput="nexoraRefreshDesglose()" /></div>' +
-            '<div class="form-group" style="margin-bottom:0.55rem;"><label>Teléfono(s)</label><input type="text" id="emp-telefonos" value="' + escapeHtml(emp.telefonos) + '" placeholder="099... / 02..." oninput="nexoraRefreshDesglose()" /></div>' +
-          '</div>' +
-          '<div class="workspace-grid-2">' +
-            '<div class="form-group" style="margin-bottom:0;"><label>Correo de la empresa</label><input type="email" id="emp-correo" value="' + escapeHtml(emp.correo) + '" placeholder="contacto@empresa.com" oninput="nexoraRefreshDesglose()" /></div>' +
-            '<div class="form-group" style="margin-bottom:0;"><label>Dirección</label><input type="text" id="emp-direccion" value="' + escapeHtml(emp.direccion) + '" placeholder="Ciudad, sector, calles" oninput="nexoraRefreshDesglose()" /></div>' +
-          '</div>' +
-        '</div>' +
         '<form onsubmit="nexoraSaveProforma(event)">' +
           '<div class="workspace-grid-3">' +
             '<div class="form-group"><label>Familiar responsable / cliente</label><input type="text" id="prof-cliente" placeholder="Nombre y apellido" required /></div>' +
@@ -2039,9 +2069,13 @@
       const margenPct = ingresos > 0 ? roundMoney((gananciaNeta / ingresos) * 100).toFixed(1) : "0.0";
       const ticketPromedio = wData.facturas.length > 0 ? roundMoney(ingresos / wData.facturas.length).toFixed(2) : "0.00";
       const lowStock = wData.inventario.filter(function (i) { return Number(i.stock) <= Number(i.stockMin); }).length;
+      const empLine = buildEmpresaSummaryLine(emp);
 
       box.innerHTML =
         buildExecutiveHeaderHtml(mod, wData.facturas.length + " servicios facturados", "Habilitado") +
+        (empLine
+          ? '<div class="saved-list-item" style="margin-bottom:0.85rem;background:#f8fafc;border-color:#cbd5e1;"><strong style="color:#0f172a;">Reporte emitido por:</strong> ' + escapeHtml(empLine) + '</div>'
+          : "") +
         '<div class="kpi-grid">' +
           '<div class="kpi-card"><small>Ingresos Netos (Sin IVA)</small><strong>$' + ingresos.toFixed(2) + '</strong></div>' +
           '<div class="kpi-card"><small>Total Facturado (Con IVA)</small><strong>$' + totalFacturado.toFixed(2) + '</strong></div>' +
@@ -2083,8 +2117,23 @@
     }
   };
 
+  function ensureEmpresaHeaderContainer() {
+    const dash = document.getElementById("view-dashboard");
+    if (!dash) return null;
+    let banner = document.getElementById("empresa-header-banner");
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "empresa-header-banner";
+      dash.insertBefore(banner, dash.firstChild);
+    }
+    return banner;
+  }
+
   function renderClientDashboard(info) {
     currentDashboardState = info;
+    isEditingEmpresaHeader = false;
+    ensureEmpresaHeaderContainer();
+    renderEmpresaFixedBanner();
 
     const badgeEl = document.getElementById("user-plan-badge");
     const welcomeEl = document.getElementById("user-welcome-text");
