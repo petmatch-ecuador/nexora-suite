@@ -1,5 +1,5 @@
 // ============================================================================
-// NEXORA SUITE - APP.JS (ESTÉTICA AZUL OSCURO GERENCIAL • 8 MÓDULOS + 2 PLANES)
+// NEXORA SUITE - APP.JS (ESTÉTICA GERENCIAL HÍBRIDA • 8 MÓDULOS SIN NÚMEROS + 2 PLANES)
 // Administradora principal: nexoraec@yahoo.com
 // Cuenta interna de pruebas con acceso completo: nexoraecpruebas@yahoo.com
 // ============================================================================
@@ -153,7 +153,7 @@
     if (tier === "corporativo") {
       return "Plan Corporativo ($79/mes): Usuarios y sucursales ilimitados • Los 8 módulos activos (Inventario, Facturación/Gastos, Reportes y Multi-Bodega).";
     }
-    return "Plan Esencial ($39/mes): Hasta 3 usuarios • 1 sede principal • Módulos activos: Proformas QR, Expedientes, Obituario QR y Salas de Velación.";
+    return "Plan Esencial ($39/mes): Hasta 3 usuarios • 1 sede principal • Módulos activos: Proformas y Cotizaciones, Expedientes y Clientes, Obituario Digital QR y Salas de Velación.";
   }
 
   function getSupabaseClient() {
@@ -918,11 +918,11 @@
     const d = calcularDesgloseActual();
 
     box.innerHTML =
-      '<div class="saved-list-item" style="margin-bottom:1rem;background:#09172e;border-color:rgba(74,137,224,0.38);">' +
-        '<div style="font-weight:800;margin-bottom:0.45rem;color:#f8fafc;">Resumen financiero de la cotización</div>' +
+      '<div class="saved-list-item" style="margin-bottom:1rem;background:#0b1f3d;color:#f8fafc;border-color:rgba(148,163,184,0.28);">' +
+        '<div style="font-weight:800;margin-bottom:0.45rem;color:#ffffff;">Resumen financiero de la cotización</div>' +
         '<div style="display:flex;justify-content:space-between;font-size:0.84rem;color:#cbd5e1;"><span>Subtotal de servicios y rubros</span><strong>$' + d.subtotal.toFixed(2) + '</strong></div>' +
         '<div style="display:flex;justify-content:space-between;font-size:0.84rem;color:#cbd5e1;"><span>IVA (15%)</span><strong>$' + d.iva.toFixed(2) + '</strong></div>' +
-        '<div style="display:flex;justify-content:space-between;font-size:0.98rem;color:#93c5fd;margin-top:0.35rem;padding-top:0.35rem;border-top:1px solid rgba(56,116,203,0.25);"><span>Total estimado</span><strong>$' + d.total.toFixed(2) + ' USD</strong></div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:0.98rem;color:#93c5fd;margin-top:0.35rem;padding-top:0.35rem;border-top:1px solid rgba(148,163,184,0.22);"><span>Total estimado</span><strong>$' + d.total.toFixed(2) + ' USD</strong></div>' +
       '</div>';
   };
 
@@ -1117,10 +1117,10 @@
       '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;">' +
         '<div>' +
           '<span class="pill-tag" style="margin-bottom:0.35rem;">' + escapeHtml(mod.badge) + '</span>' +
-          '<h3 style="font-size:1.3rem;font-weight:800;color:#f8fafc;">' + escapeHtml(mod.title) + '</h3>' +
+          '<h3 style="font-size:1.3rem;font-weight:800;color:#0f172a;">' + escapeHtml(mod.title) + '</h3>' +
         '</div>' +
       '</div>' +
-      '<p style="font-size:0.92rem;color:#94a3b8;margin-top:0.35rem;">' + escapeHtml(mod.desc) + '</p>' +
+      '<p style="font-size:0.92rem;color:#475569;margin-top:0.35rem;">' + escapeHtml(mod.desc) + '</p>' +
       '<div class="exec-module-summary">' +
         '<div class="exec-highlight-card"><small>Estado del módulo</small><strong>' + escapeHtml(statusLabel) + '</strong><span>Operativo en la nube</span></div>' +
         '<div class="exec-highlight-card"><small>Registros en cuenta</small><strong>' + escapeHtml(countLabel) + '</strong><span>Sincronizados por usuario</span></div>' +
@@ -1149,7 +1149,7 @@
     if (!isUnlocked) {
       box.innerHTML =
         buildExecutiveHeaderHtml(mod, "Bloqueado", "Plan Corporativo") +
-        '<p style="font-size:0.9rem;color:#cbd5e1;margin-bottom:1rem;">Este módulo forma parte del <strong>Plan Corporativo ($79/mes)</strong> o de la <strong>Demo Completa de 3 días</strong>.</p>' +
+        '<p style="font-size:0.9rem;color:#334155;margin-bottom:1rem;">Este módulo forma parte del <strong>Plan Corporativo ($79/mes)</strong> o de la <strong>Demo Completa de 3 días</strong>.</p>' +
         '<button type="button" class="btn-blue" onclick="nexoraGoView(\'view-comprar\', { planName: \'Plan Corporativo\' })">Ver Plan Corporativo</button>';
       return;
     }
@@ -1164,16 +1164,16 @@
             return (
               '<div class="saved-list-item" style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">' +
                 '<div>' +
-                  '<strong style="color:#f8fafc;">' + escapeHtml(p.id) + ' — ' + escapeHtml(p.cliente) + '</strong> (' + escapeHtml(p.fecha) + ')<br/>' +
-                  '<span style="color:#94a3b8;">' + escapeHtml(p.servicio) + ' • ' + escapeHtml(p.sala) + ' • ' + escapeHtml(p.cofre) + '</span><br/>' +
-                  '<strong style="color:#93c5fd;">Total: $' + Number(p.total || 0).toFixed(2) + ' USD</strong> ' +
+                  '<strong style="color:#0f172a;">' + escapeHtml(p.id) + ' — ' + escapeHtml(p.cliente) + '</strong> (' + escapeHtml(p.fecha) + ')<br/>' +
+                  '<span style="color:#475569;">' + escapeHtml(p.servicio) + ' • ' + escapeHtml(p.sala) + ' • ' + escapeHtml(p.cofre) + '</span><br/>' +
+                  '<strong style="color:#1d4ed8;">Total: $' + Number(p.total || 0).toFixed(2) + ' USD</strong> ' +
                   '<button type="button" class="btn-green" style="padding:0.34rem 0.75rem;font-size:0.78rem;margin-left:0.5rem;" onclick="nexoraSendProformaWhatsApp(\'' + escapeHtml(p.id) + '\')">Enviar por WhatsApp</button>' +
                 '</div>' +
-                '<img src="' + escapeHtml(qrUrl) + '" alt="QR Contratación" style="width:92px;height:92px;border:1px solid rgba(74,137,224,0.38);border-radius:8px;background:#f8fafc;padding:3px;" />' +
+                '<img src="' + escapeHtml(qrUrl) + '" alt="QR Contratación" style="width:92px;height:92px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;padding:3px;" />' +
               '</div>'
             );
           }).join("")
-        : '<p style="font-size:0.86rem;color:#94a3b8;margin-top:0.5rem;">Aún no hay proformas ni contrataciones registradas en esta cuenta.</p>';
+        : '<p style="font-size:0.86rem;color:#64748b;margin-top:0.5rem;">Aún no hay proformas ni contrataciones registradas en esta cuenta.</p>';
 
       box.innerHTML =
         buildExecutiveHeaderHtml(mod, wData.proformas.length + " registrados", "Habilitado") +
@@ -1199,9 +1199,9 @@
             '<div class="form-group"><label>Horario / fecha de velación</label><input type="text" id="prof-velacion" placeholder="Ej. Hoy desde las 14:00" /></div>' +
           '</div>' +
           '<div id="prof-desglose-box"></div>' +
-          '<button type="submit" class="btn-blue">Guardar Proforma y Generar QR</button>' +
+          '<button type="submit" class="btn-navy">Guardar Proforma y Generar QR</button>' +
         '</form>' +
-        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#f8fafc;">Proformas registradas</strong>' + listHtml + '</div>';
+        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#0f172a;">Proformas registradas</strong>' + listHtml + '</div>';
 
       window.nexoraRefreshDesglose();
     } else if (mod.id === "expedientes") {
@@ -1209,12 +1209,12 @@
         ? wData.expedientes.map(function (e) {
             return (
               '<div class="saved-list-item">' +
-                '<strong style="color:#f8fafc;">' + escapeHtml(e.id) + ' — ' + escapeHtml(e.fallecido) + '</strong> • <span style="color:#93c5fd;font-weight:700;">' + escapeHtml(e.etapa) + '</span><br/>' +
-                '<span style="color:#94a3b8;">Familiar: ' + escapeHtml(e.familiar) + ' (' + escapeHtml(e.parentesco) + ') • Tel: ' + escapeHtml(e.contacto || "—") + '</span>' +
+                '<strong style="color:#0f172a;">' + escapeHtml(e.id) + ' — ' + escapeHtml(e.fallecido) + '</strong> • <span style="color:#1d4ed8;font-weight:700;">' + escapeHtml(e.etapa) + '</span><br/>' +
+                '<span style="color:#475569;">Familiar: ' + escapeHtml(e.familiar) + ' (' + escapeHtml(e.parentesco) + ') • Tel: ' + escapeHtml(e.contacto || "—") + '</span>' +
               '</div>'
             );
           }).join("")
-        : '<p style="font-size:0.86rem;color:#94a3b8;margin-top:0.5rem;">Aún no hay expedientes registrados en esta cuenta.</p>';
+        : '<p style="font-size:0.86rem;color:#64748b;margin-top:0.5rem;">Aún no hay expedientes registrados en esta cuenta.</p>';
 
       box.innerHTML =
         buildExecutiveHeaderHtml(mod, wData.expedientes.length + " expedientes", "Habilitado") +
@@ -1239,21 +1239,21 @@
             '<div class="form-group"><label>Dirección / Sector</label><input type="text" id="exp-direccion" placeholder="Sector, calles principales" /></div>' +
           '</div>' +
           '<div class="form-group"><label>Observaciones</label><input type="text" id="exp-obs" placeholder="Certificado médico, cédula, notas..." /></div>' +
-          '<button type="submit" class="btn-blue">Guardar Expediente</button>' +
+          '<button type="submit" class="btn-navy">Guardar Expediente</button>' +
         '</form>' +
-        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#f8fafc;">Expedientes registrados</strong>' + expHtml + '</div>';
+        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#0f172a;">Expedientes registrados</strong>' + expHtml + '</div>';
     } else if (mod.id === "obituario") {
       const obiHtml = wData.obituarios.length
         ? wData.obituarios.map(function (o) {
             const qrUrl = buildQrImageUrl("OBITUARIO " + o.id + ": " + o.nombre + " | Sala: " + o.sala);
             return (
               '<div class="saved-list-item" style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">' +
-                '<div><strong style="color:#f8fafc;">' + escapeHtml(o.id) + ' — ' + escapeHtml(o.nombre) + '</strong> (' + escapeHtml(o.fechasVida) + ')<br/><span style="color:#94a3b8;">Sala: ' + escapeHtml(o.sala) + ' • Velación: ' + escapeHtml(o.velacion) + '</span></div>' +
-                '<img src="' + escapeHtml(qrUrl) + '" alt="QR Obituario" style="width:88px;height:88px;border:1px solid rgba(74,137,224,0.38);border-radius:8px;background:#f8fafc;padding:3px;" />' +
+                '<div><strong style="color:#0f172a;">' + escapeHtml(o.id) + ' — ' + escapeHtml(o.nombre) + '</strong> (' + escapeHtml(o.fechasVida) + ')<br/><span style="color:#475569;">Sala: ' + escapeHtml(o.sala) + ' • Velación: ' + escapeHtml(o.velacion) + '</span></div>' +
+                '<img src="' + escapeHtml(qrUrl) + '" alt="QR Obituario" style="width:88px;height:88px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;padding:3px;" />' +
               '</div>'
             );
           }).join("")
-        : '<p style="font-size:0.86rem;color:#94a3b8;margin-top:0.5rem;">Aún no hay obituarios emitidos en esta cuenta.</p>';
+        : '<p style="font-size:0.86rem;color:#64748b;margin-top:0.5rem;">Aún no hay obituarios emitidos en esta cuenta.</p>';
 
       box.innerHTML =
         buildExecutiveHeaderHtml(mod, wData.obituarios.length + " esquelas", "Habilitado") +
@@ -1271,20 +1271,20 @@
             '<div class="form-group"><label>Camposanto / Crematorio de destino</label><input type="text" id="obi-destino" placeholder="Ej. Parque del Recuerdo / Crematorio" /></div>' +
           '</div>' +
           '<div class="form-group"><label>Mensaje de condolencia</label><input type="text" id="obi-mensaje" placeholder="Mensaje para la esquela digital" /></div>' +
-          '<button type="submit" class="btn-blue">Generar Obituario Digital QR</button>' +
+          '<button type="submit" class="btn-navy">Generar Obituario Digital QR</button>' +
         '</form>' +
-        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#f8fafc;">Obituarios emitidos</strong>' + obiHtml + '</div>';
+        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#0f172a;">Obituarios emitidos</strong>' + obiHtml + '</div>';
     } else if (mod.id === "salas") {
       const salasHtml = wData.salas.length
         ? wData.salas.map(function (s) {
             return (
               '<div class="saved-list-item">' +
-                '<strong style="color:#f8fafc;">' + escapeHtml(s.sala) + '</strong> • <strong style="color:#93c5fd;">' + escapeHtml(s.estado) + '</strong><br/>' +
-                '<span style="color:#94a3b8;">Familia: ' + escapeHtml(s.familia) + ' • Ingreso: ' + escapeHtml(s.ingreso) + ' • Salida: ' + escapeHtml(s.salida) + '</span>' +
+                '<strong style="color:#0f172a;">' + escapeHtml(s.sala) + '</strong> • <strong style="color:#1d4ed8;">' + escapeHtml(s.estado) + '</strong><br/>' +
+                '<span style="color:#475569;">Familia: ' + escapeHtml(s.familia) + ' • Ingreso: ' + escapeHtml(s.ingreso) + ' • Salida: ' + escapeHtml(s.salida) + '</span>' +
               '</div>'
             );
           }).join("")
-        : '<p style="font-size:0.86rem;color:#94a3b8;margin-top:0.5rem;">Aún no hay salas registradas en esta cuenta.</p>';
+        : '<p style="font-size:0.86rem;color:#64748b;margin-top:0.5rem;">Aún no hay salas registradas en esta cuenta.</p>';
 
       box.innerHTML =
         buildExecutiveHeaderHtml(mod, wData.salas.length + " salas", "Habilitado") +
@@ -1301,20 +1301,20 @@
             '<div class="form-group"><label>Fecha y hora de ingreso</label><input type="text" id="sala-ingreso" placeholder="Ej. 11/12/2026 11:00" /></div>' +
             '<div class="form-group"><label>Fecha y hora estimada de salida</label><input type="text" id="sala-salida" placeholder="Ej. 12/12/2026 11:00" /></div>' +
           '</div>' +
-          '<button type="submit" class="btn-blue">Registrar Estado de Sala</button>' +
+          '<button type="submit" class="btn-navy">Registrar Estado de Sala</button>' +
         '</form>' +
-        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#f8fafc;">Salas registradas</strong>' + salasHtml + '</div>';
+        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#0f172a;">Salas registradas</strong>' + salasHtml + '</div>';
     } else if (mod.id === "inventario") {
       const invHtml = wData.inventario.length
         ? wData.inventario.map(function (i) {
             return (
               '<div class="saved-list-item">' +
-                '<strong style="color:#f8fafc;">' + escapeHtml(i.sku) + ' — ' + escapeHtml(i.modelo) + '</strong> (' + escapeHtml(i.categoria) + ' • ' + escapeHtml(i.sede) + ')<br/>' +
-                '<span style="color:#94a3b8;">Stock: <strong style="color:#f8fafc;">' + Number(i.stock) + '</strong> (Mín: ' + Number(i.stockMin) + ') • Costo: $' + Number(i.costo).toFixed(2) + ' • Venta: $' + Number(i.precioVenta).toFixed(2) + '</span>' +
+                '<strong style="color:#0f172a;">' + escapeHtml(i.sku) + ' — ' + escapeHtml(i.modelo) + '</strong> (' + escapeHtml(i.categoria) + ' • ' + escapeHtml(i.sede) + ')<br/>' +
+                '<span style="color:#475569;">Stock: <strong style="color:#0f172a;">' + Number(i.stock) + '</strong> (Mín: ' + Number(i.stockMin) + ') • Costo: $' + Number(i.costo).toFixed(2) + ' • Venta: $' + Number(i.precioVenta).toFixed(2) + '</span>' +
               '</div>'
             );
           }).join("")
-        : '<p style="font-size:0.86rem;color:#94a3b8;margin-top:0.5rem;">Aún no hay cofres ni urnas en el inventario de esta cuenta.</p>';
+        : '<p style="font-size:0.86rem;color:#64748b;margin-top:0.5rem;">Aún no hay cofres ni urnas en el inventario de esta cuenta.</p>';
 
       box.innerHTML =
         buildExecutiveHeaderHtml(mod, wData.inventario.length + " ítems", "Habilitado") +
@@ -1333,20 +1333,20 @@
             '<div class="form-group"><label>Costo unitario (USD)</label><input type="number" step="0.01" id="inv-costo" min="0" placeholder="320.00" /></div>' +
             '<div class="form-group"><label>Precio de venta (USD)</label><input type="number" step="0.01" id="inv-precio" min="0" placeholder="580.00" /></div>' +
           '</div>' +
-          '<button type="submit" class="btn-blue">Guardar Ítem en Inventario</button>' +
+          '<button type="submit" class="btn-navy">Guardar Ítem en Inventario</button>' +
         '</form>' +
-        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#f8fafc;">Existencias registradas</strong>' + invHtml + '</div>';
+        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#0f172a;">Existencias registradas</strong>' + invHtml + '</div>';
     } else if (mod.id === "facturacion") {
       const facHtml = wData.facturas.length
         ? wData.facturas.map(function (f) {
             return (
               '<div class="saved-list-item">' +
-                '<strong style="color:#f8fafc;">' + escapeHtml(f.comprobante) + ' — ' + escapeHtml(f.cliente) + '</strong> (' + escapeHtml(f.pago) + ')<br/>' +
-                '<span style="color:#94a3b8;">Total: $' + Number(f.total).toFixed(2) + ' • Gasto: $' + Number(f.gastoOperativo).toFixed(2) + ' • <strong style="color:#86efac;">Margen neto: $' + Number(f.margenNeto).toFixed(2) + '</strong></span>' +
+                '<strong style="color:#0f172a;">' + escapeHtml(f.comprobante) + ' — ' + escapeHtml(f.cliente) + '</strong> (' + escapeHtml(f.pago) + ')<br/>' +
+                '<span style="color:#475569;">Total: $' + Number(f.total).toFixed(2) + ' • Gasto: $' + Number(f.gastoOperativo).toFixed(2) + ' • <strong style="color:#15803d;">Margen neto: $' + Number(f.margenNeto).toFixed(2) + '</strong></span>' +
               '</div>'
             );
           }).join("")
-        : '<p style="font-size:0.86rem;color:#94a3b8;margin-top:0.5rem;">Aún no hay comprobantes ni registros de gastos en esta cuenta.</p>';
+        : '<p style="font-size:0.86rem;color:#64748b;margin-top:0.5rem;">Aún no hay comprobantes ni registros de gastos en esta cuenta.</p>';
 
       box.innerHTML =
         buildExecutiveHeaderHtml(mod, wData.facturas.length + " registros", "Habilitado") +
@@ -1361,9 +1361,9 @@
             '<div class="form-group"><label>Costos / gastos operativos (USD)</label><input type="number" step="0.01" id="fac-gasto" min="0" placeholder="310.00" required /></div>' +
           '</div>' +
           '<div class="form-group"><label>Detalle de gastos operativos</label><input type="text" id="fac-detalle-gasto" placeholder="Traslado, arreglos, trámites, cafetería" /></div>' +
-          '<button type="submit" class="btn-blue">Registrar Factura y Costos</button>' +
+          '<button type="submit" class="btn-navy">Registrar Factura y Costos</button>' +
         '</form>' +
-        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#f8fafc;">Comprobantes registrados</strong>' + facHtml + '</div>';
+        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#0f172a;">Comprobantes registrados</strong>' + facHtml + '</div>';
     } else if (mod.id === "reportes") {
       const ingresos = wData.facturas.reduce(function (acc, f) { return acc + Number(f.subtotal || 0); }, 0);
       const gastos = wData.facturas.reduce(function (acc, f) { return acc + Number(f.gastoOperativo || 0); }, 0);
@@ -1383,12 +1383,12 @@
         ? wData.transferencias.map(function (t) {
             return (
               '<div class="saved-list-item">' +
-                '<strong style="color:#f8fafc;">' + escapeHtml(t.id) + ' (' + escapeHtml(t.fecha) + ')</strong> — ' + escapeHtml(t.origen) + ' → <strong style="color:#93c5fd;">' + escapeHtml(t.destino) + '</strong><br/>' +
-                '<span style="color:#94a3b8;">Ítem: ' + escapeHtml(t.item) + ' (Cant: ' + Number(t.cantidad) + ')</span>' +
+                '<strong style="color:#0f172a;">' + escapeHtml(t.id) + ' (' + escapeHtml(t.fecha) + ')</strong> — ' + escapeHtml(t.origen) + ' → <strong style="color:#1d4ed8;">' + escapeHtml(t.destino) + '</strong><br/>' +
+                '<span style="color:#475569;">Ítem: ' + escapeHtml(t.item) + ' (Cant: ' + Number(t.cantidad) + ')</span>' +
               '</div>'
             );
           }).join("")
-        : '<p style="font-size:0.86rem;color:#94a3b8;margin-top:0.5rem;">Aún no hay transferencias entre sedes o bodegas registradas.</p>';
+        : '<p style="font-size:0.86rem;color:#64748b;margin-top:0.5rem;">Aún no hay transferencias entre sedes o bodegas registradas.</p>';
 
       box.innerHTML =
         buildExecutiveHeaderHtml(mod, wData.transferencias.length + " traslados", "Habilitado") +
@@ -1403,9 +1403,9 @@
             '<div class="form-group"><label>Responsable de traslado</label><input type="text" id="trf-responsable" placeholder="Nombre del encargado" /></div>' +
           '</div>' +
           '<div class="form-group"><label>Motivo del movimiento</label><input type="text" id="trf-motivo" placeholder="Reabastecimiento por velación en sucursal" /></div>' +
-          '<button type="submit" class="btn-blue">Registrar Transferencia</button>' +
+          '<button type="submit" class="btn-navy">Registrar Transferencia</button>' +
         '</form>' +
-        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#f8fafc;">Movimientos registrados</strong>' + trfHtml + '</div>';
+        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#0f172a;">Movimientos registrados</strong>' + trfHtml + '</div>';
     }
   };
 
@@ -1539,7 +1539,7 @@
     const sb = getSupabaseClient();
     if (!sb) return;
     const listContainer = document.getElementById("admin-licenses-list");
-    if (listContainer) listContainer.innerHTML = "<p style='color:#94a3b8;'>Cargando solicitudes y licencias...</p>";
+    if (listContainer) listContainer.innerHTML = "<p style='color:#64748b;'>Cargando solicitudes y licencias...</p>";
 
     try {
       const res = await sb.rpc("nexora_admin_listar_licencias");
@@ -1590,7 +1590,7 @@
     const container = document.getElementById("admin-licenses-list");
     if (!container) return;
     if (!items || items.length === 0) {
-      container.innerHTML = "<p style='color:#94a3b8;font-size:0.9rem;'>No hay registros en esta categoría.</p>";
+      container.innerHTML = "<p style='color:#64748b;font-size:0.9rem;'>No hay registros en esta categoría.</p>";
       return;
     }
 
@@ -1605,14 +1605,14 @@
       return (
         '<div class="saved-list-item">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem;">' +
-            '<strong style="color:#f8fafc;">' + safeCode + ' — ' + safePlan + ' ($' + Number(lic.monto_usd || 0).toFixed(2) + ')</strong>' +
+            '<strong style="color:#0f172a;">' + safeCode + ' — ' + safePlan + ' ($' + Number(lic.monto_usd || 0).toFixed(2) + ')</strong>' +
             '<span class="pill-tag">' + escapeHtml(estado.toUpperCase()) + '</span>' +
           '</div>' +
-          '<p style="font-size:0.86rem;color:#cbd5e1;margin-bottom:0.25rem;"><strong>Cliente:</strong> ' + safeName + ' (' + safeEmail + ')</p>' +
-          '<p style="font-size:0.82rem;color:#94a3b8;margin-bottom:0.75rem;"><strong>Período:</strong> ' + escapeHtml((lic.modalidad_periodo || "mensual").toUpperCase()) + ' | <strong>Vence:</strong> ' + escapeHtml(formatDateShort(lic.fecha_vencimiento)) + '</p>' +
+          '<p style="font-size:0.86rem;color:#334155;margin-bottom:0.25rem;"><strong>Cliente:</strong> ' + safeName + ' (' + safeEmail + ')</p>' +
+          '<p style="font-size:0.82rem;color:#64748b;margin-bottom:0.75rem;"><strong>Período:</strong> ' + escapeHtml((lic.modalidad_periodo || "mensual").toUpperCase()) + ' | <strong>Vence:</strong> ' + escapeHtml(formatDateShort(lic.fecha_vencimiento)) + '</p>' +
           '<div style="display:flex;gap:0.5rem;flex-wrap:wrap;">' +
             '<button type="button" class="btn-green" style="padding:0.45rem 0.85rem;font-size:0.8rem;" onclick="nexoraAdminApprove(\'' + safeCode + '\', \'mensual\')">' + (isPending ? "Aprobar Mensual (30d)" : "Renovar Mensual (+30d)") + '</button>' +
-            '<button type="button" class="btn-blue" style="padding:0.45rem 0.85rem;font-size:0.8rem;" onclick="nexoraAdminApprove(\'' + safeCode + '\', \'anual\')">' + (isPending ? "Aprobar Anual (365d)" : "Renovar Anual (+365d)") + '</button>' +
+            '<button type="button" class="btn-navy" style="padding:0.45rem 0.85rem;font-size:0.8rem;" onclick="nexoraAdminApprove(\'' + safeCode + '\', \'anual\')">' + (isPending ? "Aprobar Anual (365d)" : "Renovar Anual (+365d)") + '</button>' +
             '<button type="button" class="btn-back" style="padding:0.45rem 0.85rem;font-size:0.8rem;" onclick="nexoraAdminSendMailClient(\'' + safeCode + '\')">Enviar por Correo</button>' +
           '</div>' +
         '</div>'
