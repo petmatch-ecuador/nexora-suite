@@ -1,5 +1,5 @@
 // ============================================================================
-// NEXORA SUITE - APP.JS (VERSIÓN INTEGRAL 100% OPERATIVA • 8 MÓDULOS + 2 PLANES)
+// NEXORA SUITE - APP.JS (OPERACIÓN FUNERARIA COMPLETA • 8 MÓDULOS + 2 PLANES)
 // Administradora principal: nexoraec@yahoo.com
 // Cuenta interna de pruebas con acceso completo: nexoraecpruebas@yahoo.com
 // ============================================================================
@@ -60,7 +60,7 @@
       id: "proformas",
       title: "Proformas y Cotizaciones",
       badge: "Comercial",
-      desc: "Configura servicio, sala, cofre/urna, traslado, rubros extra con desglose campo por campo, IVA (15%) y código QR de contratación.",
+      desc: "Cotiza servicios, sala, cofre/urna, traslado, adicionales, abono inicial, IVA (15%), saldo pendiente y QR de contratación.",
       minTier: "esencial",
       requiredPlanLabel: "Plan Esencial"
     },
@@ -68,7 +68,7 @@
       id: "expedientes",
       title: "Expedientes y Clientes",
       badge: "Operación",
-      desc: "Registro completo de expedientes exequiales, datos del fallecido, familiar responsable, contacto, etapa y documentación.",
+      desc: "Gestiona expedientes del fallecido y familiar, checklist de trámites legales, etapa del servicio, saldo y emisión rápida de obituario.",
       minTier: "esencial",
       requiredPlanLabel: "Plan Esencial"
     },
@@ -76,7 +76,7 @@
       id: "obituario",
       title: "Obituario Digital QR",
       badge: "Atención",
-      desc: "Genera esquelas digitales con datos de velación, sala, ceremonias, dedicatoria, envío directo por WhatsApp y código QR.",
+      desc: "Emite esquelas digitales con velación, ceremonia, destino final, envío por WhatsApp y código QR para compartir con familiares.",
       minTier: "esencial",
       requiredPlanLabel: "Plan Esencial"
     },
@@ -84,7 +84,7 @@
       id: "salas",
       title: "Salas de Velación",
       badge: "Salas",
-      desc: "Control de ocupación en tiempo real, horarios de ingreso/salida y protocolo de desinfección por sala.",
+      desc: "Controla disponibilidad, ocupación por familia, horarios de ingreso/salida y estado de desinfección.",
       minTier: "esencial",
       requiredPlanLabel: "Plan Esencial"
     },
@@ -92,7 +92,7 @@
       id: "inventario",
       title: "Inventario Cofres y Urnas",
       badge: "Stock",
-      desc: "Control de existencias por SKU, movimientos de entrada/salida, costos, precios de venta y alertas de stock mínimo.",
+      desc: "Controla existencias por SKU, ajustes rápidos de stock, valorización a costo/venta, margen y alertas de stock mínimo.",
       minTier: "corporativo",
       requiredPlanLabel: "Plan Corporativo"
     },
@@ -100,7 +100,7 @@
       id: "facturacion",
       title: "Facturación y Gastos",
       badge: "Finanzas",
-      desc: "Comprobantes con cálculo automático de IVA, descuento opcional de inventario por SKU y margen neto por servicio.",
+      desc: "Registra comprobantes con IVA, abonos/cobros, costos operativos, descarga automática de SKU y ganancia neta.",
       minTier: "corporativo",
       requiredPlanLabel: "Plan Corporativo"
     },
@@ -108,7 +108,7 @@
       id: "reportes",
       title: "Reportes Ejecutivos",
       badge: "Gerencia",
-      desc: "Ingresos facturados, IVA, gastos operativos, margen neto consolidado e indicadores operativos en tiempo real.",
+      desc: "Consolidado de ingresos, IVA, gastos operativos, ganancia neta, saldo por cobrar, ticket promedio y alertas operativas.",
       minTier: "corporativo",
       requiredPlanLabel: "Plan Corporativo"
     },
@@ -116,7 +116,7 @@
       id: "multibodega",
       title: "Multi-Bodega y Sucursales",
       badge: "Sedes",
-      desc: "Transferencias entre sedes, control de bodegas múltiples y trazabilidad de traslados.",
+      desc: "Registra traslados de cofres, urnas o insumos entre sedes/bodegas y actualiza la sede del SKU en inventario.",
       minTier: "corporativo",
       requiredPlanLabel: "Plan Corporativo"
     }
@@ -947,7 +947,7 @@
   }
 
   // ==========================================================================
-  // FÓRMULAS Y CÁLCULOS FINANCIEROS EN TIEMPO REAL
+  // FÓRMULAS Y CÁLCULOS OPERATIVOS DE FUNERARIA
   // ==========================================================================
 
   function calcularDesgloseActual() {
@@ -957,8 +957,9 @@
     const traslado = document.getElementById("prof-traslado")?.value || "Traslado Urbano Local";
     const adicional = document.getElementById("prof-adicional")?.value || "Sin Adicionales";
     const extraRaw = Number(document.getElementById("prof-extra")?.value || 0);
-    const pExtra = roundMoney(Math.max(0, extraRaw));
+    const abonoRaw = Number(document.getElementById("prof-abono")?.value || 0);
 
+    const pExtra = roundMoney(Math.max(0, extraRaw));
     const pSrv = roundMoney(CATALOGO_CONTRATACION.servicios[srv] || 0);
     const pSala = roundMoney(CATALOGO_CONTRATACION.salas[sala] || 0);
     const pCofre = roundMoney(CATALOGO_CONTRATACION.cofres[cofre] || 0);
@@ -968,8 +969,10 @@
     const subtotal = roundMoney(pSrv + pSala + pCofre + pTras + pAdi + pExtra);
     const iva = roundMoney(subtotal * IVA_RATE);
     const total = roundMoney(subtotal + iva);
+    const abono = roundMoney(Math.min(total, Math.max(0, abonoRaw)));
+    const saldoPendiente = roundMoney(Math.max(0, total - abono));
 
-    return { srv, pSrv, sala, pSala, cofre, pCofre, traslado, pTras, adicional, pAdi, pExtra, subtotal, iva, total };
+    return { srv, pSrv, sala, pSala, cofre, pCofre, traslado, pTras, adicional, pAdi, pExtra, subtotal, iva, total, abono, saldoPendiente };
   }
 
   window.nexoraRefreshDesglose = function () {
@@ -979,7 +982,7 @@
 
     box.innerHTML =
       '<div class="saved-list-item" style="margin-bottom:1rem;background:#0b1f3d;color:#f8fafc;border-color:rgba(148,163,184,0.28);">' +
-        '<div style="font-weight:800;margin-bottom:0.45rem;color:#ffffff;">Desglose financiero de la cotización</div>' +
+        '<div style="font-weight:800;margin-bottom:0.45rem;color:#ffffff;">Desglose financiero y saldo de contratación</div>' +
         '<div style="display:flex;justify-content:space-between;font-size:0.82rem;color:#cbd5e1;"><span>Servicio (' + escapeHtml(d.srv) + ')</span><span>$' + d.pSrv.toFixed(2) + '</span></div>' +
         '<div style="display:flex;justify-content:space-between;font-size:0.82rem;color:#cbd5e1;"><span>Sala (' + escapeHtml(d.sala) + ')</span><span>$' + d.pSala.toFixed(2) + '</span></div>' +
         '<div style="display:flex;justify-content:space-between;font-size:0.82rem;color:#cbd5e1;"><span>Cofre / Urna (' + escapeHtml(d.cofre) + ')</span><span>$' + d.pCofre.toFixed(2) + '</span></div>' +
@@ -990,7 +993,9 @@
           : '') +
         '<div style="display:flex;justify-content:space-between;font-size:0.85rem;color:#ffffff;margin-top:0.4rem;padding-top:0.4rem;border-top:1px solid rgba(148,163,184,0.22);"><span>Subtotal</span><strong>$' + d.subtotal.toFixed(2) + '</strong></div>' +
         '<div style="display:flex;justify-content:space-between;font-size:0.84rem;color:#cbd5e1;"><span>IVA (15%)</span><strong>$' + d.iva.toFixed(2) + '</strong></div>' +
-        '<div style="display:flex;justify-content:space-between;font-size:1rem;color:#93c5fd;margin-top:0.35rem;padding-top:0.35rem;border-top:1px solid rgba(148,163,184,0.22);"><span>Total a contratar</span><strong>$' + d.total.toFixed(2) + ' USD</strong></div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:0.98rem;color:#93c5fd;margin-top:0.35rem;padding-top:0.35rem;border-top:1px solid rgba(148,163,184,0.22);"><span>Total del servicio</span><strong>$' + d.total.toFixed(2) + ' USD</strong></div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:0.84rem;color:#86efac;"><span>Abono / anticipo recibido</span><strong>-$' + d.abono.toFixed(2) + '</strong></div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:0.94rem;color:' + (d.saldoPendiente > 0 ? '#fde68a' : '#86efac') + ';"><span>Saldo pendiente por cobrar</span><strong>$' + d.saldoPendiente.toFixed(2) + ' USD</strong></div>' +
       '</div>';
   };
 
@@ -999,8 +1004,11 @@
     if (!box) return;
     const subtotal = roundMoney(Math.max(0, Number(document.getElementById("fac-subtotal")?.value || 0)));
     const gasto = roundMoney(Math.max(0, Number(document.getElementById("fac-gasto")?.value || 0)));
+    const abono = roundMoney(Math.max(0, Number(document.getElementById("fac-abono")?.value || 0)));
     const iva = roundMoney(subtotal * IVA_RATE);
     const total = roundMoney(subtotal + iva);
+    const abonoEfectivo = roundMoney(Math.min(total, abono > 0 ? abono : total));
+    const saldo = roundMoney(Math.max(0, total - abonoEfectivo));
     const margenNeto = roundMoney(subtotal - gasto);
     const margenPct = subtotal > 0 ? roundMoney((margenNeto / subtotal) * 100) : 0;
 
@@ -1009,9 +1017,11 @@
         '<div style="font-weight:800;margin-bottom:0.4rem;color:#ffffff;">Cálculo automático del comprobante</div>' +
         '<div style="display:flex;justify-content:space-between;font-size:0.83rem;color:#cbd5e1;"><span>Subtotal servicio</span><strong>$' + subtotal.toFixed(2) + '</strong></div>' +
         '<div style="display:flex;justify-content:space-between;font-size:0.83rem;color:#cbd5e1;"><span>IVA (15%)</span><strong>$' + iva.toFixed(2) + '</strong></div>' +
-        '<div style="display:flex;justify-content:space-between;font-size:0.9rem;color:#93c5fd;margin-bottom:0.35rem;"><span>Total facturado</span><strong>$' + total.toFixed(2) + ' USD</strong></div>' +
-        '<div style="display:flex;justify-content:space-between;font-size:0.83rem;color:#cbd5e1;padding-top:0.35rem;border-top:1px solid rgba(148,163,184,0.22);"><span>Gastos operativos</span><strong>-$' + gasto.toFixed(2) + '</strong></div>' +
-        '<div style="display:flex;justify-content:space-between;font-size:0.92rem;color:' + (margenNeto >= 0 ? '#86efac' : '#fca5a5') + ';"><span>Ganancia neta estimada (' + margenPct.toFixed(1) + '%)</span><strong>$' + margenNeto.toFixed(2) + ' USD</strong></div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:0.9rem;color:#93c5fd;"><span>Total facturado</span><strong>$' + total.toFixed(2) + ' USD</strong></div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:0.83rem;color:#86efac;"><span>Monto cobrado / abonado</span><strong>$' + abonoEfectivo.toFixed(2) + '</strong></div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:0.83rem;color:#fde68a;margin-bottom:0.35rem;"><span>Saldo por cobrar</span><strong>$' + saldo.toFixed(2) + '</strong></div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:0.83rem;color:#cbd5e1;padding-top:0.35rem;border-top:1px solid rgba(148,163,184,0.22);"><span>Costos / gastos operativos</span><strong>-$' + gasto.toFixed(2) + '</strong></div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:0.92rem;color:' + (margenNeto >= 0 ? '#86efac' : '#fca5a5') + ';"><span>Ganancia neta (' + margenPct.toFixed(1) + '%)</span><strong>$' + margenNeto.toFixed(2) + ' USD</strong></div>' +
       '</div>';
   };
 
@@ -1020,16 +1030,29 @@
     const cliente = String(document.getElementById("prof-cliente")?.value || "").trim();
     if (!cliente) return;
     const d = calcularDesgloseActual();
+    const skuVinculado = String(document.getElementById("prof-sku")?.value || "").trim().toUpperCase();
     const data = getWorkspaceData();
+
+    if (skuVinculado) {
+      const idx = data.inventario.findIndex(function (i) {
+        return String(i.sku || "").toUpperCase() === skuVinculado;
+      });
+      if (idx >= 0 && Number(data.inventario[idx].stock || 0) > 0) {
+        data.inventario[idx].stock = Math.max(0, Number(data.inventario[idx].stock || 0) - 1);
+      }
+    }
+
     data.proformas.unshift({
       id: "PRF-" + Math.floor(1000 + Math.random() * 9000),
       cliente: cliente,
+      fallecido: String(document.getElementById("prof-fallecido")?.value || "").trim(),
       identificacion: String(document.getElementById("prof-identificacion")?.value || "").trim(),
       telefono: String(document.getElementById("prof-telefono")?.value || "").trim(),
       correo: String(document.getElementById("prof-correo")?.value || "").trim(),
       servicio: d.srv,
       sala: d.sala,
       cofre: d.cofre,
+      skuVinculado: skuVinculado,
       traslado: d.traslado,
       adicional: d.adicional,
       extraMonto: d.pExtra,
@@ -1037,7 +1060,9 @@
       subtotal: d.subtotal,
       iva: d.iva,
       total: d.total,
-      estado: "Contratado",
+      abono: d.abono,
+      saldoPendiente: d.saldoPendiente,
+      estado: d.saldoPendiente > 0 ? "Abono / Saldo Pendiente" : "Pagado / Contratado",
       fecha: new Date().toLocaleDateString("es-EC")
     });
     saveWorkspaceData(data);
@@ -1050,16 +1075,23 @@
     if (!p) return;
     window.nexoraSelectModule("expedientes");
     setTimeout(function () {
+      const fall = document.getElementById("exp-fallecido");
       const fam = document.getElementById("exp-familiar");
       const ci = document.getElementById("exp-cedula");
       const tel = document.getElementById("exp-contacto");
       const mail = document.getElementById("exp-correo");
+      const saldo = document.getElementById("exp-saldo");
       const obs = document.getElementById("exp-obs");
+      if (fall && p.fallecido) fall.value = p.fallecido;
       if (fam) fam.value = p.cliente || "";
       if (ci) ci.value = p.identificacion || "";
       if (tel) tel.value = p.telefono || "";
       if (mail) mail.value = p.correo || "";
-      if (obs) obs.value = "Originado desde " + p.id + " (" + p.servicio + " • " + p.sala + ")";
+      if (saldo) saldo.value = Number(p.saldoPendiente || 0).toFixed(2);
+      if (obs) {
+        obs.value =
+          "Contrato " + p.id + " (" + p.servicio + " • " + p.sala + " • Total $" + Number(p.total || 0).toFixed(2) + ")";
+      }
     }, 20);
   };
 
@@ -1068,18 +1100,18 @@
     const p = wData.proformas.find(function (x) { return x.id === proformaId; });
     if (!p) return;
     const msg = [
-      "*CONTRATACIÓN / PROFORMA — NEXORA SUITE (" + p.id + ")*",
-      "• *Cliente:* " + p.cliente,
+      "*PROFORMA Y CONTRATACIÓN — NEXORA SUITE (" + p.id + ")*",
+      "• *Familiar / Cliente:* " + p.cliente,
+      p.fallecido ? "• *Fallecido/a:* " + p.fallecido : "",
       "• *Servicio:* " + p.servicio,
       "• *Sala:* " + p.sala,
       "• *Cofre / Urna:* " + p.cofre,
       "• *Traslado:* " + p.traslado,
       "• *Adicionales:* " + p.adicional,
       "• *Velación:* " + (p.velacionHora || "Por confirmar"),
-      "• *Subtotal:* $" + Number(p.subtotal || 0).toFixed(2),
-      "• *IVA (15%):* $" + Number(p.iva || 0).toFixed(2),
-      "• *TOTAL:* *$" + Number(p.total || 0).toFixed(2) + " USD*"
-    ].join("\n");
+      "• *TOTAL (c/ IVA 15%):* *$" + Number(p.total || 0).toFixed(2) + " USD*",
+      "• *Abono:* $" + Number(p.abono || 0).toFixed(2) + " | *Saldo:* $" + Number(p.saldoPendiente || 0).toFixed(2)
+    ].filter(Boolean).join("\n");
     openWhatsAppMessage(msg);
   };
 
@@ -1102,10 +1134,28 @@
       correo: String(document.getElementById("exp-correo")?.value || "").trim(),
       direccion: String(document.getElementById("exp-direccion")?.value || "").trim(),
       etapa: String(document.getElementById("exp-etapa")?.value || "Ingreso de expediente").trim(),
+      saldoPendiente: roundMoney(Math.max(0, Number(document.getElementById("exp-saldo")?.value || 0))),
+      certDefuncion: Boolean(document.getElementById("exp-doc-cert")?.checked),
+      ordenSepelio: Boolean(document.getElementById("exp-doc-orden")?.checked),
       observaciones: String(document.getElementById("exp-obs")?.value || "").trim()
     });
     saveWorkspaceData(data);
     window.nexoraSelectModule("expedientes");
+  };
+
+  window.nexoraExpedienteToObituario = function (expedienteId) {
+    const wData = getWorkspaceData();
+    const e = wData.expedientes.find(function (x) { return x.id === expedienteId; });
+    if (!e) return;
+    window.nexoraSelectModule("obituario");
+    setTimeout(function () {
+      const nom = document.getElementById("obi-nombre");
+      const fec = document.getElementById("obi-fechas");
+      const sal = document.getElementById("obi-sala");
+      if (nom) nom.value = e.fallecido || "";
+      if (fec && e.fechaFallecimiento) fec.value = "Partida: " + e.fechaFallecimiento;
+      if (sal && e.lugarFallecimiento) sal.value = e.lugarFallecimiento;
+    }, 20);
   };
 
   window.nexoraSaveObituario = function (event) {
@@ -1172,6 +1222,18 @@
     window.nexoraSelectModule("salas");
   };
 
+  window.nexoraSetSalaEstado = function (salaId, nextEstado) {
+    const data = getWorkspaceData();
+    const idx = data.salas.findIndex(function (s) { return s.id === salaId; });
+    if (idx < 0) return;
+    data.salas[idx].estado = nextEstado;
+    if (nextEstado === "Disponible") {
+      data.salas[idx].familia = "—";
+    }
+    saveWorkspaceData(data);
+    window.nexoraSelectModule("salas");
+  };
+
   window.nexoraSaveInventario = function (event) {
     event.preventDefault();
     const sku = String(document.getElementById("inv-sku")?.value || "").trim().toUpperCase();
@@ -1223,6 +1285,11 @@
     const subtotal = roundMoney(Math.max(0, Number(document.getElementById("fac-subtotal")?.value || 0)));
     const iva = roundMoney(subtotal * IVA_RATE);
     const total = roundMoney(subtotal + iva);
+    const abonoInput = Number(document.getElementById("fac-abono")?.value);
+    const montoCobrado = Number.isFinite(abonoInput) && abonoInput >= 0
+      ? roundMoney(Math.min(total, abonoInput))
+      : total;
+    const saldoPorCobrar = roundMoney(Math.max(0, total - montoCobrado));
     const gastoOperativo = roundMoney(Math.max(0, Number(document.getElementById("fac-gasto")?.value || 0)));
     const skuDescuento = String(document.getElementById("fac-sku-descuento")?.value || "").trim().toUpperCase();
 
@@ -1245,6 +1312,8 @@
       subtotal: subtotal,
       iva: iva,
       total: total,
+      montoCobrado: montoCobrado,
+      saldoPorCobrar: saldoPorCobrar,
       gastoOperativo: gastoOperativo,
       margenNeto: roundMoney(subtotal - gastoOperativo),
       skuUsado: skuDescuento,
@@ -1340,19 +1409,29 @@
     const wData = getWorkspaceData();
 
     if (mod.id === "proformas") {
+      const skuOptions = '<option value="">Seleccionar cofre/urna de inventario (opcional)</option>' +
+        wData.inventario.map(function (i) {
+          return '<option value="' + escapeHtml(i.sku) + '">' + escapeHtml(i.sku) + ' — ' + escapeHtml(i.modelo) + ' (Stock: ' + Number(i.stock) + ')</option>';
+        }).join("");
+
       const listHtml = wData.proformas.length
         ? wData.proformas.map(function (p) {
             const qrPayload = "NEXORA SUITE - CONTRATO " + p.id + " | Cliente: " + p.cliente + " | Servicio: " + p.servicio + " | Total: $" + Number(p.total || 0).toFixed(2);
             const qrUrl = buildQrImageUrl(qrPayload);
+            const saldoBadge = Number(p.saldoPendiente || 0) > 0
+              ? ' • <span style="color:#b45309;font-weight:700;">Saldo: $' + Number(p.saldoPendiente).toFixed(2) + '</span>'
+              : ' • <span style="color:#15803d;font-weight:700;">Pagado</span>';
+
             return (
               '<div class="saved-list-item" style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">' +
                 '<div>' +
-                  '<strong style="color:#0f172a;">' + escapeHtml(p.id) + ' — ' + escapeHtml(p.cliente) + '</strong> (' + escapeHtml(p.fecha) + ')<br/>' +
+                  '<strong style="color:#0f172a;">' + escapeHtml(p.id) + ' — ' + escapeHtml(p.cliente) + '</strong> (' + escapeHtml(p.fecha) + ')' + saldoBadge + '<br/>' +
+                  (p.fallecido ? '<span style="font-size:0.82rem;color:#334155;">Fallecido/a: <strong>' + escapeHtml(p.fallecido) + '</strong></span><br/>' : '') +
                   '<span style="color:#475569;">' + escapeHtml(p.servicio) + ' • ' + escapeHtml(p.sala) + ' • ' + escapeHtml(p.cofre) + '</span><br/>' +
-                  '<strong style="color:#1d4ed8;">Total: $' + Number(p.total || 0).toFixed(2) + ' USD</strong> ' +
+                  '<strong style="color:#1d4ed8;">Total: $' + Number(p.total || 0).toFixed(2) + ' USD</strong>' +
                   '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.45rem;">' +
                     '<button type="button" class="btn-green" style="padding:0.34rem 0.75rem;font-size:0.78rem;" onclick="nexoraSendProformaWhatsApp(\'' + escapeHtml(p.id) + '\')">Enviar por WhatsApp</button>' +
-                    '<button type="button" class="btn-back" style="padding:0.34rem 0.75rem;font-size:0.78rem;" onclick="nexoraProformaToExpediente(\'' + escapeHtml(p.id) + '\')">Abrir en Expedientes →</button>' +
+                    '<button type="button" class="btn-back" style="padding:0.34rem 0.75rem;font-size:0.78rem;" onclick="nexoraProformaToExpediente(\'' + escapeHtml(p.id) + '\')">Emitir Expediente →</button>' +
                   '</div>' +
                 '</div>' +
                 '<img src="' + escapeHtml(qrUrl) + '" alt="QR Contratación" style="width:92px;height:92px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;padding:3px;" />' +
@@ -1364,8 +1443,9 @@
       box.innerHTML =
         buildExecutiveHeaderHtml(mod, wData.proformas.length + " registrados", "Habilitado") +
         '<form onsubmit="nexoraSaveProforma(event)">' +
-          '<div class="workspace-grid-2">' +
-            '<div class="form-group"><label>Nombre del familiar / cliente</label><input type="text" id="prof-cliente" placeholder="Nombre y apellido" required /></div>' +
+          '<div class="workspace-grid-3">' +
+            '<div class="form-group"><label>Familiar responsable / cliente</label><input type="text" id="prof-cliente" placeholder="Nombre y apellido" required /></div>' +
+            '<div class="form-group"><label>Nombre del fallecido/a</label><input type="text" id="prof-fallecido" placeholder="Opcional al cotizar" /></div>' +
             '<div class="form-group"><label>Cédula / RUC</label><input type="text" id="prof-identificacion" placeholder="Cédula o RUC" /></div>' +
           '</div>' +
           '<div class="workspace-grid-2">' +
@@ -1383,7 +1463,11 @@
           '<div class="workspace-grid-3">' +
             '<div class="form-group"><label>Adicionales (flores / cafetería)</label><select id="prof-adicional" onchange="nexoraRefreshDesglose()">' + renderSelectOptions(CATALOGO_CONTRATACION.adicionales, "Cafetería y Atención Familiar Básica") + '</select></div>' +
             '<div class="form-group"><label>Otros rubros / trámites (USD)</label><input type="number" step="0.01" min="0" id="prof-extra" value="0" oninput="nexoraRefreshDesglose()" /></div>' +
+            '<div class="form-group"><label>Abono / anticipo (USD)</label><input type="number" step="0.01" min="0" id="prof-abono" value="0" oninput="nexoraRefreshDesglose()" /></div>' +
+          '</div>' +
+          '<div class="workspace-grid-2">' +
             '<div class="form-group"><label>Horario / fecha de velación</label><input type="text" id="prof-velacion" placeholder="Ej. Hoy desde las 14:00" /></div>' +
+            '<div class="form-group"><label>Descontar cofre/urna de inventario (SKU)</label><select id="prof-sku">' + skuOptions + '</select></div>' +
           '</div>' +
           '<div id="prof-desglose-box"></div>' +
           '<button type="submit" class="btn-navy">Guardar Proforma y Generar QR</button>' +
@@ -1394,11 +1478,18 @@
     } else if (mod.id === "expedientes") {
       const expHtml = wData.expedientes.length
         ? wData.expedientes.map(function (e) {
+            const docs = [
+              e.certDefuncion ? "Cert. Defunción ✓" : "Cert. Defunción pendiente",
+              e.ordenSepelio ? "Orden Sepelio/Crem. ✓" : "Orden pendiente"
+            ].join(" • ");
             return (
               '<div class="saved-list-item">' +
-                '<strong style="color:#0f172a;">' + escapeHtml(e.id) + ' — ' + escapeHtml(e.fallecido) + '</strong> • <span style="color:#1d4ed8;font-weight:700;">' + escapeHtml(e.etapa) + '</span><br/>' +
-                '<span style="color:#475569;">Familiar: ' + escapeHtml(e.familiar) + ' (' + escapeHtml(e.parentesco) + ') • CI: ' + escapeHtml(e.cedulaFamiliar || "—") + ' • Tel: ' + escapeHtml(e.contacto || "—") + '</span>' +
-                (e.observaciones ? '<br/><span style="font-size:0.8rem;color:#64748b;">Notas: ' + escapeHtml(e.observaciones) + '</span>' : '') +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
+                  '<div><strong style="color:#0f172a;">' + escapeHtml(e.id) + ' — ' + escapeHtml(e.fallecido) + '</strong> • <span style="color:#1d4ed8;font-weight:700;">' + escapeHtml(e.etapa) + '</span></div>' +
+                  '<button type="button" class="btn-back" style="padding:0.3rem 0.7rem;font-size:0.78rem;" onclick="nexoraExpedienteToObituario(\'' + escapeHtml(e.id) + '\')">Emitir Obituario QR</button>' +
+                '</div>' +
+                '<span style="color:#475569;">Familiar: ' + escapeHtml(e.familiar) + ' (' + escapeHtml(e.parentesco) + ') • CI: ' + escapeHtml(e.cedulaFamiliar || "—") + ' • Tel: ' + escapeHtml(e.contacto || "—") + '</span><br/>' +
+                '<span style="font-size:0.8rem;color:#64748b;">Trámites: ' + escapeHtml(docs) + ' • Saldo: <strong>$' + Number(e.saldoPendiente || 0).toFixed(2) + ' USD</strong></span>' +
               '</div>'
             );
           }).join("")
@@ -1422,11 +1513,16 @@
             '<div class="form-group"><label>Teléfono de contacto</label><input type="text" id="exp-contacto" placeholder="099..." /></div>' +
             '<div class="form-group"><label>Correo electrónico</label><input type="email" id="exp-correo" placeholder="correo@ejemplo.com" /></div>' +
           '</div>' +
-          '<div class="workspace-grid-2">' +
-            '<div class="form-group"><label>Etapa del servicio</label><select id="exp-etapa"><option value="Ingreso de expediente">Ingreso de expediente</option><option value="Traslado en curso">Traslado en curso</option><option value="Velación en sala">Velación en sala</option><option value="Ceremonia / Sepelio / Cremación">Ceremonia / Sepelio / Cremación</option><option value="Expediente cerrado">Expediente cerrado</option></select></div>' +
+          '<div class="workspace-grid-3">' +
+            '<div class="form-group"><label>Etapa del servicio</label><select id="exp-etapa"><option value="Ingreso de expediente">Ingreso de expediente</option><option value="Traslado en curso">Traslado en curso</option><option value="Velación en sala">Velación en sala</option><option value="Ceremonia / Sepelio / Cremación">Ceremonia / Sepelio / Cremación</option><option value="Trámites y cierre">Trámites y cierre</option></select></div>' +
+            '<div class="form-group"><label>Saldo pendiente (USD)</label><input type="number" step="0.01" min="0" id="exp-saldo" value="0.00" /></div>' +
             '<div class="form-group"><label>Dirección / Sector</label><input type="text" id="exp-direccion" placeholder="Sector, calles principales" /></div>' +
           '</div>' +
-          '<div class="form-group"><label>Observaciones</label><input type="text" id="exp-obs" placeholder="Certificado médico, cédula, notas..." /></div>' +
+          '<div style="display:flex;gap:1.25rem;flex-wrap:wrap;margin-bottom:0.85rem;font-size:0.86rem;color:#334155;">' +
+            '<label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;"><input type="checkbox" id="exp-doc-cert" /> Certificado médico / defunción verificado</label>' +
+            '<label style="display:inline-flex;align-items:center;gap:0.4rem;cursor:pointer;"><input type="checkbox" id="exp-doc-orden" /> Orden de inhumación o cremación</label>' +
+          '</div>' +
+          '<div class="form-group"><label>Observaciones del caso</label><input type="text" id="exp-obs" placeholder="Notas de coordinación, cortejo, documentos..." /></div>' +
           '<button type="submit" class="btn-navy">Guardar Expediente</button>' +
         '</form>' +
         '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#0f172a;">Expedientes registrados</strong>' + expHtml + '</div>';
@@ -1476,7 +1572,13 @@
             const colorEstado = s.estado === "Disponible" ? "#15803d" : (s.estado === "Ocupada" ? "#1d4ed8" : "#b45309");
             return (
               '<div class="saved-list-item">' +
-                '<strong style="color:#0f172a;">' + escapeHtml(s.sala) + '</strong> • <strong style="color:' + colorEstado + ';">' + escapeHtml(s.estado) + '</strong><br/>' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
+                  '<div><strong style="color:#0f172a;">' + escapeHtml(s.sala) + '</strong> • <strong style="color:' + colorEstado + ';">' + escapeHtml(s.estado) + '</strong></div>' +
+                  '<div style="display:flex;gap:0.35rem;flex-wrap:wrap;">' +
+                    '<button type="button" class="btn-back" style="padding:0.25rem 0.6rem;font-size:0.75rem;" onclick="nexoraSetSalaEstado(\'' + escapeHtml(s.id) + '\', \'En desinfección\')">Aseo</button>' +
+                    '<button type="button" class="btn-green" style="padding:0.25rem 0.6rem;font-size:0.75rem;" onclick="nexoraSetSalaEstado(\'' + escapeHtml(s.id) + '\', \'Disponible\')">Liberar</button>' +
+                  '</div>' +
+                '</div>' +
                 '<span style="color:#475569;">Familia: ' + escapeHtml(s.familia) + ' • Ingreso: ' + escapeHtml(s.ingreso) + ' • Salida: ' + escapeHtml(s.salida) + ' • Aseo: ' + escapeHtml(s.responsableAseo) + '</span>' +
               '</div>'
             );
@@ -1503,16 +1605,20 @@
         '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#0f172a;">Salas registradas</strong>' + salasHtml + '</div>';
     } else if (mod.id === "inventario") {
       const lowStockCount = wData.inventario.filter(function (i) { return Number(i.stock) <= Number(i.stockMin); }).length;
+      const totalCostoInv = roundMoney(wData.inventario.reduce(function (acc, i) {
+        return acc + Number(i.stock || 0) * Number(i.costo || 0);
+      }, 0));
 
       const invHtml = wData.inventario.length
         ? wData.inventario.map(function (i) {
             const isLow = Number(i.stock) <= Number(i.stockMin);
+            const margenUnit = roundMoney(Number(i.precioVenta || 0) - Number(i.costo || 0));
             return (
               '<div class="saved-list-item" style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;' + (isLow ? 'border-color:#fca5a5;background:#fef2f2;' : '') + '">' +
                 '<div>' +
                   '<strong style="color:#0f172a;">' + escapeHtml(i.sku) + ' — ' + escapeHtml(i.modelo) + '</strong> (' + escapeHtml(i.categoria) + ' • ' + escapeHtml(i.sede) + ') ' +
                   (isLow ? '<span style="background:#dc2626;color:#ffffff;font-size:0.7rem;font-weight:800;padding:0.15rem 0.5rem;border-radius:999px;">STOCK BAJO</span>' : '') +
-                  '<br/><span style="color:#475569;">Stock: <strong style="color:#0f172a;">' + Number(i.stock) + '</strong> (Mín: ' + Number(i.stockMin) + ') • Costo: $' + Number(i.costo).toFixed(2) + ' • Venta: $' + Number(i.precioVenta).toFixed(2) + '</span>' +
+                  '<br/><span style="color:#475569;">Stock: <strong style="color:#0f172a;">' + Number(i.stock) + '</strong> (Mín: ' + Number(i.stockMin) + ') • Costo: $' + Number(i.costo).toFixed(2) + ' • Venta: $' + Number(i.precioVenta).toFixed(2) + ' • Margen unit.: <strong>$' + margenUnit.toFixed(2) + '</strong></span>' +
                 '</div>' +
                 '<div style="display:flex;gap:0.35rem;">' +
                   '<button type="button" class="btn-back" style="padding:0.3rem 0.65rem;" onclick="nexoraAdjustStock(\'' + escapeHtml(i.sku) + '\', -1)">-1</button>' +
@@ -1524,7 +1630,7 @@
         : '<p style="font-size:0.86rem;color:#64748b;margin-top:0.5rem;">Aún no hay cofres ni urnas en el inventario de esta cuenta.</p>';
 
       box.innerHTML =
-        buildExecutiveHeaderHtml(mod, wData.inventario.length + " ítems (" + lowStockCount + " alerta)", "Habilitado") +
+        buildExecutiveHeaderHtml(mod, wData.inventario.length + " SKUs • $" + totalCostoInv.toFixed(2) + " costo", lowStockCount + " alerta(s)") +
         '<form onsubmit="nexoraSaveInventario(event)">' +
           '<div class="workspace-grid-3">' +
             '<div class="form-group"><label>Código SKU</label><input type="text" id="inv-sku" placeholder="COF-CED-01" required /></div>' +
@@ -1553,8 +1659,9 @@
         ? wData.facturas.map(function (f) {
             return (
               '<div class="saved-list-item">' +
-                '<strong style="color:#0f172a;">' + escapeHtml(f.comprobante) + ' — ' + escapeHtml(f.cliente) + '</strong> (' + escapeHtml(f.pago) + ')<br/>' +
-                '<span style="color:#475569;">Subtotal: $' + Number(f.subtotal).toFixed(2) + ' • IVA: $' + Number(f.iva).toFixed(2) + ' • Total: $' + Number(f.total).toFixed(2) + ' • Gasto: $' + Number(f.gastoOperativo).toFixed(2) + ' • <strong style="color:#15803d;">Margen neto: $' + Number(f.margenNeto).toFixed(2) + '</strong></span>' +
+                '<strong style="color:#0f172a;">' + escapeHtml(f.comprobante) + ' — ' + escapeHtml(f.cliente) + '</strong> (' + escapeHtml(f.pago) + ' • ' + escapeHtml(f.fecha || "") + ')<br/>' +
+                '<span style="color:#475569;">Subtotal: $' + Number(f.subtotal).toFixed(2) + ' • IVA: $' + Number(f.iva).toFixed(2) + ' • Total: $' + Number(f.total).toFixed(2) + ' • Cobrado: $' + Number(f.montoCobrado ?? f.total).toFixed(2) + ' • Saldo: $' + Number(f.saldoPorCobrar ?? 0).toFixed(2) + '</span><br/>' +
+                '<span style="color:#475569;">Gasto: $' + Number(f.gastoOperativo).toFixed(2) + ' • <strong style="color:#15803d;">Ganancia neta: $' + Number(f.margenNeto).toFixed(2) + '</strong></span>' +
                 (f.skuUsado ? '<br/><span style="font-size:0.8rem;color:#1d4ed8;">Cofre/Urna descargado de stock: ' + escapeHtml(f.skuUsado) + '</span>' : '') +
               '</div>'
             );
@@ -1569,10 +1676,11 @@
             '<div class="form-group"><label>Cliente / Razón social</label><input type="text" id="fac-cliente" placeholder="Nombre o empresa" required /></div>' +
             '<div class="form-group"><label>Forma de pago</label><select id="fac-pago"><option value="Transferencia">Transferencia</option><option value="Efectivo">Efectivo</option><option value="Tarjeta">Tarjeta</option><option value="Crédito / Convenio">Crédito / Convenio</option></select></div>' +
           '</div>' +
-          '<div class="workspace-grid-3">' +
-            '<div class="form-group"><label>Subtotal del servicio (USD)</label><input type="number" step="0.01" id="fac-subtotal" min="0" placeholder="850.00" oninput="nexoraRefreshFacturaPreview()" required /></div>' +
-            '<div class="form-group"><label>Costos / gastos operativos (USD)</label><input type="number" step="0.01" id="fac-gasto" min="0" placeholder="310.00" oninput="nexoraRefreshFacturaPreview()" required /></div>' +
-            '<div class="form-group"><label>Descontar cofre/urna (SKU)</label><select id="fac-sku-descuento">' + skuOptions + '</select></div>' +
+          '<div class="workspace-grid-4">' +
+            '<div class="form-group"><label>Subtotal servicio (USD)</label><input type="number" step="0.01" id="fac-subtotal" min="0" placeholder="850.00" oninput="nexoraRefreshFacturaPreview()" required /></div>' +
+            '<div class="form-group"><label>Gastos operativos (USD)</label><input type="number" step="0.01" id="fac-gasto" min="0" placeholder="310.00" oninput="nexoraRefreshFacturaPreview()" required /></div>' +
+            '<div class="form-group"><label>Monto cobrado (USD)</label><input type="number" step="0.01" id="fac-abono" min="0" placeholder="Vacío = total" oninput="nexoraRefreshFacturaPreview()" /></div>' +
+            '<div class="form-group"><label>Descargar cofre/urna (SKU)</label><select id="fac-sku-descuento">' + skuOptions + '</select></div>' +
           '</div>' +
           '<div class="form-group"><label>Detalle de gastos operativos</label><input type="text" id="fac-detalle-gasto" placeholder="Traslado, arreglos, trámites, cafetería" /></div>' +
           '<div id="fac-preview-box"></div>' +
@@ -1587,6 +1695,9 @@
       const totalFacturado = roundMoney(ingresos + ivaTotal);
       const gastos = roundMoney(wData.facturas.reduce(function (acc, f) { return acc + Number(f.gastoOperativo || 0); }, 0));
       const gananciaNeta = roundMoney(ingresos - gastos);
+      const saldoFacturas = roundMoney(wData.facturas.reduce(function (acc, f) { return acc + Number(f.saldoPorCobrar || 0); }, 0));
+      const saldoProformas = roundMoney(wData.proformas.reduce(function (acc, p) { return acc + Number(p.saldoPendiente || 0); }, 0));
+      const saldoTotalPorCobrar = roundMoney(saldoFacturas + saldoProformas);
       const margenPct = ingresos > 0 ? roundMoney((gananciaNeta / ingresos) * 100).toFixed(1) : "0.0";
       const ticketPromedio = wData.facturas.length > 0 ? roundMoney(ingresos / wData.facturas.length).toFixed(2) : "0.00";
       const lowStock = wData.inventario.filter(function (i) { return Number(i.stock) <= Number(i.stockMin); }).length;
@@ -1598,10 +1709,10 @@
           '<div class="kpi-card"><small>Total Facturado (Con IVA)</small><strong>$' + totalFacturado.toFixed(2) + '</strong></div>' +
           '<div class="kpi-card"><small>Gastos Operativos</small><strong>$' + gastos.toFixed(2) + '</strong></div>' +
           '<div class="kpi-card"><small>Ganancia Neta Real</small><strong>$' + gananciaNeta.toFixed(2) + '</strong></div>' +
+          '<div class="kpi-card"><small>Saldo por Cobrar</small><strong>$' + saldoTotalPorCobrar.toFixed(2) + '</strong></div>' +
           '<div class="kpi-card"><small>Margen Neto</small><strong>' + margenPct + '%</strong></div>' +
           '<div class="kpi-card"><small>Ticket Promedio</small><strong>$' + ticketPromedio + '</strong></div>' +
-          '<div class="kpi-card"><small>Expedientes / Proformas</small><strong>' + wData.expedientes.length + ' / ' + wData.proformas.length + '</strong></div>' +
-          '<div class="kpi-card"><small>Alertas Stock Mínimo</small><strong>' + lowStock + '</strong></div>' +
+          '<div class="kpi-card"><small>Expedientes / Alertas Stock</small><strong>' + wData.expedientes.length + ' / ' + lowStock + '</strong></div>' +
         '</div>';
     } else if (mod.id === "multibodega") {
       const trfHtml = wData.transferencias.length
