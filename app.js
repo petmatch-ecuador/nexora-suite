@@ -136,6 +136,7 @@
   let pendingLogoDataUrl = "";
   let miCuentaLogoDataUrl = "";
   let isMiCuentaViewOpen = false;
+  let lastActiveModuleId = "proformas";
 
   function createEmptyEmpresaInfo() {
     return {
@@ -294,6 +295,7 @@
     memoryWorkspaceCache = null;
     isMiCuentaViewOpen = false;
     miCuentaLogoDataUrl = "";
+    lastActiveModuleId = "proformas";
     lastSyncStatusText = "Sesión cerrada";
 
     try {
@@ -316,6 +318,26 @@
     updateHeaderSessionButton(null);
   }
 
+  function bindReturnToModuleButtons() {
+    const dash = document.getElementById("view-dashboard");
+    if (!dash) return;
+    dash.querySelectorAll("button, a").forEach(function (el) {
+      const txt = String(el.textContent || "").trim().toLowerCase();
+      if (
+        txt.includes("regresar al módulo") ||
+        txt.includes("regresar al modulo") ||
+        txt.includes("volver a módulos") ||
+        txt.includes("volver a modulos") ||
+        txt.includes("ir a proformas")
+      ) {
+        el.onclick = function (e) {
+          if (e) e.preventDefault();
+          window.nexoraCloseMiCuenta();
+        };
+      }
+    });
+  }
+
   function hideInternalDuplicateLogoutButtons() {
     const views = ["view-dashboard", "view-admin"];
     views.forEach(function (viewId) {
@@ -334,6 +356,18 @@
         }
       });
     });
+
+    const dash = document.getElementById("view-dashboard");
+    if (dash && currentDashboardState) {
+      Array.from(dash.children).forEach(function (child) {
+        if (child.id === "empresa-banner-container") return;
+        const hasSidebar = Boolean(child.querySelector("#user-modules-sidebar"));
+        const hasWorkspace = Boolean(child.querySelector("#module-workspace-box"));
+        if (!hasSidebar && !hasWorkspace) {
+          child.style.display = "none";
+        }
+      });
+    }
   }
 
   function updateHeaderSessionButton(user) {
@@ -724,7 +758,7 @@
   }
 
   // ==========================================================================
-  // BANNER CORPORATIVO SUPERIOR (LOGO + DATOS) Y VISTA "MI CUENTA"
+  // BANNER EJECUTIVO UNIFICADO (LOGO + EMPRESA + PLAN) Y VISTA "MI CUENTA"
   // ==========================================================================
 
   function getEmpresaInitials(name) {
@@ -736,33 +770,47 @@
 
   function renderEmpresaBanner() {
     const host = document.getElementById("empresa-banner-container");
-    if (!host) return;
+    if (!host || !currentDashboardState) return;
     const emp = ensureEmpresaDefaults(getWorkspaceData()).empresa;
+    const info = currentDashboardState;
+    const isExpired = info.estado === "vencida";
 
     const logoHtml = emp.logo
-      ? '<img src="' + escapeHtml(emp.logo) + '" alt="Logo empresa" style="width:54px;height:54px;object-fit:contain;border-radius:10px;background:#ffffff;padding:4px;border:1px solid rgba(148,163,184,0.35);flex-shrink:0;" />'
-      : '<div style="width:54px;height:54px;border-radius:10px;background:#1d4ed8;color:#ffffff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.15rem;flex-shrink:0;">' + escapeHtml(getEmpresaInitials(emp.razonSocial)) + '</div>';
+      ? '<img src="' + escapeHtml(emp.logo) + '" alt="Logo empresa" style="width:46px;height:46px;object-fit:contain;border-radius:10px;background:#ffffff;padding:3px;border:1px solid rgba(148,163,184,0.35);flex-shrink:0;" />'
+      : '<div style="width:46px;height:46px;border-radius:10px;background:#1d4ed8;color:#ffffff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.05rem;flex-shrink:0;">' + escapeHtml(getEmpresaInitials(emp.razonSocial)) + '</div>';
+
+    const actionBtnLabel = isMiCuentaViewOpen ? "Regresar al módulo" : "Mi Cuenta";
+    const actionBtnHandler = isMiCuentaViewOpen ? "nexoraCloseMiCuenta()" : "nexoraOpenMiCuenta()";
 
     host.innerHTML =
-      '<div style="background:#0f172a;color:#f8fafc;border:1px solid rgba(148,163,184,0.3);border-radius:14px;padding:0.95rem 1.2rem;margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">' +
-        '<div style="display:flex;align-items:center;gap:0.9rem;min-width:240px;flex:1;">' +
+      '<div style="background:linear-gradient(90deg,#0b172a 0%,#10203a 100%);color:#f8fafc;border:1px solid rgba(148,163,184,0.25);border-radius:12px;padding:0.65rem 1rem;margin-bottom:0.85rem;display:flex;justify-content:space-between;align-items:center;gap:0.85rem;flex-wrap:wrap;">' +
+        '<div style="display:flex;align-items:center;gap:0.75rem;min-width:240px;flex:1;">' +
           logoHtml +
-          '<div>' +
-            '<div style="font-size:1.08rem;font-weight:800;color:#ffffff;">' + escapeHtml(emp.razonSocial || "Empresa por configurar") + '</div>' +
-            '<div style="font-size:0.82rem;color:#cbd5e1;margin-top:0.2rem;">' +
-              (emp.ruc ? 'RUC: <strong>' + escapeHtml(emp.ruc) + '</strong> • ' : 'RUC no registrado • ') +
-              (emp.telefonos ? 'Tel: ' + escapeHtml(emp.telefonos) + ' • ' : '') +
-              (emp.correo ? escapeHtml(emp.correo) : '') +
+          '<div style="line-height:1.25;">' +
+            '<div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">' +
+              '<span style="font-size:1rem;font-weight:800;color:#ffffff;">' + escapeHtml(emp.razonSocial || info.clientName || "Empresa") + '</span>' +
+              '<span style="font-size:0.72rem;font-weight:700;background:#1d4ed8;color:#ffffff;padding:0.14rem 0.55rem;border-radius:999px;">' + escapeHtml(isExpired ? "Caducada" : info.plan) + '</span>' +
+              '<span style="font-size:0.72rem;color:#93c5fd;font-weight:600;">' + escapeHtml(info.licenseCode) + ' • Vence: ' + escapeHtml(formatDateShort(info.fechaVencimiento)) + '</span>' +
             '</div>' +
-            (emp.direccion
-              ? '<div style="font-size:0.78rem;color:#94a3b8;margin-top:0.12rem;">Dirección: ' + escapeHtml(emp.direccion) + '</div>'
-              : '') +
+            '<div style="font-size:0.78rem;color:#cbd5e1;margin-top:0.18rem;">' +
+              (emp.ruc ? 'RUC: <strong style="color:#ffffff;">' + escapeHtml(emp.ruc) + '</strong> • ' : 'RUC no registrado • ') +
+              (emp.telefonos ? 'Tel: ' + escapeHtml(emp.telefonos) + ' • ' : '') +
+              escapeHtml(emp.correo || info.email) +
+              (emp.direccion ? ' • ' + escapeHtml(emp.direccion) : '') +
+            '</div>' +
           '</div>' +
         '</div>' +
-        '<button type="button" class="btn-back" style="padding:0.45rem 0.9rem;font-size:0.82rem;background:#1e293b;color:#f8fafc;border-color:#475569;" onclick="nexoraOpenMiCuenta()">' +
-          (isMiCuentaViewOpen ? "Volver a módulos" : "Mi Cuenta") +
-        '</button>' +
+        '<div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">' +
+          '<button type="button" class="btn-back" style="padding:0.38rem 0.8rem;font-size:0.78rem;background:#1e293b;color:#f8fafc;border-color:#475569;" onclick="' + actionBtnHandler + '">' +
+            escapeHtml(actionBtnLabel) +
+          '</button>' +
+          '<button type="button" class="btn-back" style="padding:0.38rem 0.8rem;font-size:0.78rem;background:#0f172a;color:#e2e8f0;border-color:#334155;" onclick="nexoraLogout()">' +
+            'Cerrar Sesión' +
+          '</button>' +
+        '</div>' +
       '</div>';
+
+    bindReturnToModuleButtons();
   }
 
   window.nexoraOpenMiCuenta = function () {
@@ -781,17 +829,17 @@
     miCuentaLogoDataUrl = emp.logo || "";
 
     const previewLogoHtml = miCuentaLogoDataUrl
-      ? '<img id="micuenta-logo-preview" src="' + escapeHtml(miCuentaLogoDataUrl) + '" alt="Vista previa logo" style="width:72px;height:72px;object-fit:contain;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;padding:4px;" />'
-      : '<div id="micuenta-logo-preview" style="width:72px;height:72px;border-radius:10px;border:1px dashed #94a3b8;background:#f8fafc;color:#475569;display:flex;align-items:center;justify-content:center;font-size:0.75rem;font-weight:700;">Sin logo</div>';
+      ? '<img id="micuenta-logo-preview" src="' + escapeHtml(miCuentaLogoDataUrl) + '" alt="Vista previa logo" style="width:68px;height:68px;object-fit:contain;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;padding:4px;" />'
+      : '<div id="micuenta-logo-preview" style="width:68px;height:68px;border-radius:10px;border:1px dashed #94a3b8;background:#f8fafc;color:#475569;display:flex;align-items:center;justify-content:center;font-size:0.74rem;font-weight:700;">Sin logo</div>';
 
     box.innerHTML =
-      '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.85rem;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.75rem;">' +
         '<div>' +
-          '<span class="pill-tag" style="margin-bottom:0.35rem;">Mi Cuenta</span>' +
-          '<h3 style="font-size:1.3rem;font-weight:800;color:#0f172a;">Datos de Empresa y Cuenta</h3>' +
-          '<p style="font-size:0.88rem;color:#475569;margin-top:0.2rem;">Actualiza los datos de la empresa emisora (incluido RUC, teléfonos, dirección y logo) cuando lo necesites.</p>' +
+          '<span class="pill-tag" style="margin-bottom:0.3rem;">Mi Cuenta</span>' +
+          '<h3 style="font-size:1.25rem;font-weight:800;color:#0f172a;">Datos de Empresa y Cuenta</h3>' +
+          '<p style="font-size:0.86rem;color:#475569;margin-top:0.15rem;">Actualiza razón social, RUC, teléfonos, correo, dirección o logo cuando lo requieras.</p>' +
         '</div>' +
-        '<button type="button" class="btn-back" onclick="nexoraCloseMiCuenta()">Ir a Proformas</button>' +
+        '<button type="button" class="btn-back" onclick="nexoraCloseMiCuenta()">← Regresar al módulo</button>' +
       '</div>' +
       '<form onsubmit="nexoraSaveMiCuenta(event)">' +
         '<div class="workspace-grid-3">' +
@@ -803,19 +851,24 @@
           '<div class="form-group"><label>Correo de contacto</label><input type="email" id="mc-correo" value="' + escapeHtml(emp.correo) + '" /></div>' +
           '<div class="form-group"><label>Dirección</label><input type="text" id="mc-direccion" value="' + escapeHtml(emp.direccion) + '" placeholder="Ciudad, sector, calles" /></div>' +
         '</div>' +
-        '<div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1rem;padding:0.75rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">' +
+        '<div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:0.9rem;padding:0.65rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">' +
           previewLogoHtml +
           '<div style="flex:1;min-width:220px;">' +
-            '<label style="display:block;font-size:0.82rem;font-weight:700;color:#334155;margin-bottom:0.35rem;">Logo de la empresa</label>' +
+            '<label style="display:block;font-size:0.82rem;font-weight:700;color:#334155;margin-bottom:0.3rem;">Logo de la empresa</label>' +
             '<input type="file" id="mc-logo-file" accept="image/*" />' +
-            '<div style="margin-top:0.4rem;">' +
-              '<button type="button" class="btn-back" style="padding:0.25rem 0.65rem;font-size:0.76rem;" onclick="nexoraClearMiCuentaLogo()">Quitar logo</button>' +
+            '<div style="margin-top:0.35rem;">' +
+              '<button type="button" class="btn-back" style="padding:0.24rem 0.65rem;font-size:0.75rem;" onclick="nexoraClearMiCuentaLogo()">Quitar logo</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
         '<div id="mc-status" class="status-msg"></div>' +
-        '<button type="submit" class="btn-navy">Guardar Cambios de Empresa</button>' +
+        '<div style="display:flex;gap:0.6rem;flex-wrap:wrap;">' +
+          '<button type="submit" class="btn-navy">Guardar Cambios de Empresa</button>' +
+          '<button type="button" class="btn-back" onclick="nexoraCloseMiCuenta()">Regresar al módulo</button>' +
+        '</div>' +
       '</form>';
+
+    bindReturnToModuleButtons();
 
     const fileInput = document.getElementById("mc-logo-file");
     if (fileInput) {
@@ -823,7 +876,12 @@
         const f = ev.target && ev.target.files && ev.target.files[0];
         readAndResizeLogoFile(f, 160, function (dataUrl) {
           miCuentaLogoDataUrl = dataUrl;
-          window.nexoraOpenMiCuenta();
+          const prev = document.getElementById("micuenta-logo-preview");
+          if (prev) {
+            if (dataUrl) {
+              prev.outerHTML = '<img id="micuenta-logo-preview" src="' + escapeHtml(dataUrl) + '" alt="Vista previa logo" style="width:68px;height:68px;object-fit:contain;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;padding:4px;" />';
+            }
+          }
         });
       });
     }
@@ -831,13 +889,17 @@
 
   window.nexoraClearMiCuentaLogo = function () {
     miCuentaLogoDataUrl = "";
-    window.nexoraOpenMiCuenta();
+    const prev = document.getElementById("micuenta-logo-preview");
+    if (prev) {
+      prev.outerHTML = '<div id="micuenta-logo-preview" style="width:68px;height:68px;border-radius:10px;border:1px dashed #94a3b8;background:#f8fafc;color:#475569;display:flex;align-items:center;justify-content:center;font-size:0.74rem;font-weight:700;">Sin logo</div>';
+    }
   };
 
   window.nexoraCloseMiCuenta = function () {
     isMiCuentaViewOpen = false;
     renderEmpresaBanner();
-    window.nexoraSelectModule("proformas");
+    const targetMod = lastActiveModuleId || "proformas";
+    window.nexoraSelectModule(targetMod);
   };
 
   window.nexoraSaveMiCuenta = async function (event) {
@@ -905,6 +967,7 @@
     });
 
     hideInternalDuplicateLogoutButtons();
+    bindReturnToModuleButtons();
     injectOnboardingEmpresaFields();
 
     if (opts.planName) {
@@ -1512,7 +1575,7 @@
       '</div>';
 
     box.innerHTML =
-      '<div class="saved-list-item" style="margin-bottom:1rem;background:#0b1f3d;color:#f8fafc;border-color:rgba(148,163,184,0.28);">' +
+      '<div class="saved-list-item" style="margin-bottom:0.9rem;background:#0b1f3d;color:#f8fafc;border-color:rgba(148,163,184,0.28);">' +
         empHeaderHtml +
         '<div style="font-weight:800;margin-bottom:0.45rem;color:#ffffff;">Desglose financiero y saldo de contratación</div>' +
         '<div style="display:flex;justify-content:space-between;font-size:0.82rem;color:#cbd5e1;"><span>Servicio (' + escapeHtml(d.srv) + ')</span><span>$' + d.pSrv.toFixed(2) + '</span></div>' +
@@ -1549,7 +1612,7 @@
     const margenPct = subtotal > 0 ? roundMoney((margenNeto / subtotal) * 100) : 0;
 
     box.innerHTML =
-      '<div class="saved-list-item" style="margin-bottom:1rem;background:#0b1f3d;color:#f8fafc;border-color:rgba(148,163,184,0.28);">' +
+      '<div class="saved-list-item" style="margin-bottom:0.9rem;background:#0b1f3d;color:#f8fafc;border-color:rgba(148,163,184,0.28);">' +
         '<div style="font-weight:800;margin-bottom:0.4rem;color:#ffffff;">Cálculo automático del comprobante</div>' +
         '<div style="display:flex;justify-content:space-between;font-size:0.83rem;color:#cbd5e1;"><span>Subtotal servicio</span><strong>$' + subtotal.toFixed(2) + '</strong></div>' +
         '<div style="display:flex;justify-content:space-between;font-size:0.83rem;color:#cbd5e1;"><span>IVA (15%)</span><strong>$' + iva.toFixed(2) + '</strong></div>' +
@@ -1965,12 +2028,12 @@
     return (
       '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;flex-wrap:wrap;">' +
         '<div>' +
-          '<span class="pill-tag" style="margin-bottom:0.35rem;">' + escapeHtml(mod.badge) + '</span>' +
-          '<h3 style="font-size:1.3rem;font-weight:800;color:#0f172a;">' + escapeHtml(mod.title) + '</h3>' +
+          '<span class="pill-tag" style="margin-bottom:0.25rem;">' + escapeHtml(mod.badge) + '</span>' +
+          '<h3 style="font-size:1.22rem;font-weight:800;color:#0f172a;">' + escapeHtml(mod.title) + '</h3>' +
         '</div>' +
       '</div>' +
-      '<p style="font-size:0.92rem;color:#475569;margin-top:0.35rem;">' + escapeHtml(mod.desc) + '</p>' +
-      '<div class="exec-module-summary">' +
+      '<p style="font-size:0.88rem;color:#475569;margin-top:0.25rem;">' + escapeHtml(mod.desc) + '</p>' +
+      '<div class="exec-module-summary" style="margin-top:0.65rem;margin-bottom:0.85rem;">' +
         '<div class="exec-highlight-card"><small>Estado del módulo</small><strong>' + escapeHtml(statusLabel) + '</strong><span>' + escapeHtml(lastSyncStatusText) + '</span></div>' +
         '<div class="exec-highlight-card"><small>Registros en cuenta</small><strong>' + escapeHtml(countLabel) + '</strong><span>Aislado por empresa</span></div>' +
         '<div class="exec-highlight-card"><small>Cobertura del plan</small><strong>' + escapeHtml(currentDashboardState.plan) + '</strong><span>' + escapeHtml(currentDashboardState.licenseCode) + '</span></div>' +
@@ -1981,6 +2044,7 @@
   window.nexoraSelectModule = function (moduleId) {
     if (!currentDashboardState) return;
     isMiCuentaViewOpen = false;
+    lastActiveModuleId = moduleId;
     renderEmpresaBanner();
 
     const mod = NEXORA_MODULES.find(function (m) { return m.id === moduleId; }) || NEXORA_MODULES[0];
@@ -2081,7 +2145,7 @@
           '<div id="prof-desglose-box"></div>' +
           '<button type="submit" class="btn-navy">Guardar Proforma y Generar QR</button>' +
         '</form>' +
-        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#0f172a;">Proformas registradas</strong>' + listHtml + '</div>';
+        '<div style="margin-top:1.1rem;"><strong style="font-size:0.92rem;color:#0f172a;">Proformas registradas</strong>' + listHtml + '</div>';
 
       window.nexoraRefreshDesglose();
     } else if (mod.id === "expedientes") {
@@ -2134,7 +2198,7 @@
           '<div class="form-group"><label>Observaciones del caso</label><input type="text" id="exp-obs" placeholder="Notas de coordinación, cortejo, documentos..." /></div>' +
           '<button type="submit" class="btn-navy">Guardar Expediente</button>' +
         '</form>' +
-        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#0f172a;">Expedientes registrados</strong>' + expHtml + '</div>';
+        '<div style="margin-top:1.1rem;"><strong style="font-size:0.92rem;color:#0f172a;">Expedientes registrados</strong>' + expHtml + '</div>';
     } else if (mod.id === "obituario") {
       const obiHtml = wData.obituarios.length
         ? wData.obituarios.map(function (o) {
@@ -2170,7 +2234,7 @@
           '<div class="form-group"><label>Mensaje de condolencia</label><input type="text" id="obi-mensaje" placeholder="Mensaje para la esquela digital" /></div>' +
           '<button type="submit" class="btn-navy">Generar Obituario Digital QR</button>' +
         '</form>' +
-        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#0f172a;">Obituarios emitidos</strong>' + obiHtml + '</div>';
+        '<div style="margin-top:1.1rem;"><strong style="font-size:0.92rem;color:#0f172a;">Obituarios emitidos</strong>' + obiHtml + '</div>';
     } else if (mod.id === "salas") {
       const dispCount = wData.salas.filter(function (s) { return s.estado === "Disponible"; }).length;
       const ocupCount = wData.salas.filter(function (s) { return s.estado === "Ocupada"; }).length;
@@ -2211,7 +2275,7 @@
           '</div>' +
           '<button type="submit" class="btn-navy">Guardar / Actualizar Estado de Sala</button>' +
         '</form>' +
-        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#0f172a;">Salas registradas</strong>' + salasHtml + '</div>';
+        '<div style="margin-top:1.1rem;"><strong style="font-size:0.92rem;color:#0f172a;">Salas registradas</strong>' + salasHtml + '</div>';
     } else if (mod.id === "inventario") {
       const lowStockCount = wData.inventario.filter(function (i) { return Number(i.stock) <= Number(i.stockMin); }).length;
       const totalCostoInv = roundMoney(wData.inventario.reduce(function (acc, i) {
@@ -2257,7 +2321,7 @@
           '</div>' +
           '<button type="submit" class="btn-navy">Guardar Ítem en Inventario</button>' +
         '</form>' +
-        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#0f172a;">Existencias registradas</strong>' + invHtml + '</div>';
+        '<div style="margin-top:1.1rem;"><strong style="font-size:0.92rem;color:#0f172a;">Existencias registradas</strong>' + invHtml + '</div>';
     } else if (mod.id === "facturacion") {
       const skuOptions = '<option value="">Sin descuento de inventario</option>' +
         wData.inventario.map(function (i) {
@@ -2295,7 +2359,7 @@
           '<div id="fac-preview-box"></div>' +
           '<button type="submit" class="btn-navy">Registrar Factura y Costos</button>' +
         '</form>' +
-        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#0f172a;">Comprobantes registrados</strong>' + facHtml + '</div>';
+        '<div style="margin-top:1.1rem;"><strong style="font-size:0.92rem;color:#0f172a;">Comprobantes registrados</strong>' + facHtml + '</div>';
 
       window.nexoraRefreshFacturaPreview();
     } else if (mod.id === "reportes") {
@@ -2354,7 +2418,7 @@
           '<div class="form-group"><label>Motivo del movimiento</label><input type="text" id="trf-motivo" placeholder="Reabastecimiento por velación en sucursal" /></div>' +
           '<button type="submit" class="btn-navy">Registrar Transferencia</button>' +
         '</form>' +
-        '<div style="margin-top:1.35rem;"><strong style="font-size:0.92rem;color:#0f172a;">Movimientos registrados</strong>' + trfHtml + '</div>';
+        '<div style="margin-top:1.1rem;"><strong style="font-size:0.92rem;color:#0f172a;">Movimientos registrados</strong>' + trfHtml + '</div>';
     }
   };
 
@@ -2373,8 +2437,10 @@
   function renderClientDashboard(info) {
     currentDashboardState = info;
     isMiCuentaViewOpen = false;
+    lastActiveModuleId = "proformas";
     ensureEmpresaBannerContainer();
     renderEmpresaBanner();
+    hideInternalDuplicateLogoutButtons();
 
     const badgeEl = document.getElementById("user-plan-badge");
     const welcomeEl = document.getElementById("user-welcome-text");
@@ -2628,6 +2694,7 @@
 
   document.addEventListener("DOMContentLoaded", async function () {
     hideInternalDuplicateLogoutButtons();
+    bindReturnToModuleButtons();
     injectOnboardingEmpresaFields();
 
     const sb = getSupabaseClient();
