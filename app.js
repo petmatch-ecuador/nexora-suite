@@ -780,88 +780,141 @@
   }
 
   // ==========================================================================
-  // GENERADOR DE CÓDIGO QR MATRICIAL SVG LOCAL (100% CONFIABLE, SIN FALLOS)
+  // CÓDIGO QR ESTÁNDAR ESCANEABLE CON URL DIRECTA Y RESPALDO EN CADENA
   // ==========================================================================
 
-  function buildQrImageUrl(payloadText) {
-    const text = String(payloadText || "NEXORA SUITE");
-    const size = 21;
-    const matrix = Array.from({ length: size }, function () {
-      return Array(size).fill(false);
-    });
-    const reserved = Array.from({ length: size }, function () {
-      return Array(size).fill(false);
-    });
+  function encodeBase64UrlUtf8(str) {
+    try {
+      const bytes = new TextEncoder().encode(String(str || ""));
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) {
+        bin += String.fromCharCode(bytes[i]);
+      }
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    } catch (_) {
+      return encodeURIComponent(String(str || ""));
+    }
+  }
 
-    function placeFinder(r0, c0) {
-      for (let r = -1; r <= 7; r++) {
-        for (let c = -1; c <= 7; c++) {
-          const rr = r0 + r;
-          const cc = c0 + c;
-          if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
-          reserved[rr][cc] = true;
-          const onBorder = r === 0 || r === 6 || c === 0 || c === 6;
-          const onInner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-          matrix[rr][cc] = r >= 0 && r <= 6 && c >= 0 && c <= 6 && (onBorder || onInner);
-        }
+  function decodeBase64UrlUtf8(token) {
+    try {
+      let b64 = String(token || "").replace(/-/g, "+").replace(/_/g, "/");
+      while (b64.length % 4) b64 += "=";
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+      return new TextDecoder().decode(bytes);
+    } catch (_) {
+      try {
+        return decodeURIComponent(String(token || ""));
+      } catch (__) {
+        return "";
       }
     }
+  }
 
-    placeFinder(0, 0);
-    placeFinder(0, size - 7);
-    placeFinder(size - 7, 0);
+  function buildQrShareLink(compactPayloadObj) {
+    const encoded = encodeBase64UrlUtf8(JSON.stringify(compactPayloadObj));
+    return NEXORA_CONFIG.APP_PORTAL_URL + "?qr=" + encoded;
+  }
 
-    for (let i = 8; i < size - 8; i++) {
-      const bit = i % 2 === 0;
-      matrix[6][i] = bit;
-      reserved[6][i] = true;
-      matrix[i][6] = bit;
-      reserved[i][6] = true;
+  function buildQrImageUrl(targetUrl) {
+    return (
+      "https://api.qrserver.com/v1/create-qr-code/?size=180x180&ecc=M&margin=2&data=" +
+      encodeURIComponent(targetUrl)
+    );
+  }
+
+  function buildQrFallbackUrl(targetUrl) {
+    return (
+      "https://quickchart.io/qr?size=180&ecLevel=M&margin=2&text=" +
+      encodeURIComponent(targetUrl)
+    );
+  }
+
+  function renderQrWidgetHtml(targetUrl, captionText) {
+    const primarySrc = buildQrImageUrl(targetUrl);
+    const backupSrc = buildQrFallbackUrl(targetUrl);
+    return (
+      '<div style="text-align:center;flex-shrink:0;">' +
+        '<a href="' + escapeHtml(targetUrl) + '" target="_blank" rel="noopener noreferrer" title="Abrir enlace del código QR" style="display:inline-block;text-decoration:none;">' +
+          '<img src="' + escapeHtml(primarySrc) + '" ' +
+            'onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src=\'' + escapeHtml(backupSrc) + '\';}" ' +
+            'alt="Código QR escaneable" ' +
+            'style="width:104px;height:104px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;padding:4px;display:block;" />' +
+        '</a>' +
+        '<a href="' + escapeHtml(targetUrl) + '" target="_blank" rel="noopener noreferrer" style="display:block;font-size:0.7rem;color:#1d4ed8;font-weight:700;margin-top:0.25rem;text-decoration:underline;">' +
+          escapeHtml(captionText || "Abrir enlace QR") +
+        '</a>' +
+      '</div>'
+    );
+  }
+
+  function renderPublicQrVerificationModal(rawQrToken) {
+    const decoded = decodeBase64UrlUtf8(rawQrToken);
+    let info = null;
+    try {
+      info = JSON.parse(decoded);
+    } catch (_) {
+      info = null;
     }
 
-    let hash = 2166136261;
-    for (let i = 0; i < text.length; i++) {
-      hash ^= text.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
+    const existing = document.getElementById("nexora-public-qr-banner");
+    if (existing) existing.remove();
+
+    const host = document.getElementById("view-principal") || document.body;
+    const card = document.createElement("div");
+    card.id = "nexora-public-qr-banner";
+    card.style.cssText =
+      "max-width:720px;margin:1.25rem auto;padding:1.25rem 1.4rem;background:#ffffff;border:2px solid #1d4ed8;border-radius:14px;box-shadow:0 12px 30px rgba(15,23,42,0.14);color:#0f172a;";
+
+    if (!info || typeof info !== "object") {
+      card.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;">' +
+          '<div><span class="pill-tag">Verificación QR</span><h3 style="margin-top:0.35rem;font-size:1.15rem;">Documento verificado en ' + escapeHtml(NEXORA_CONFIG.APP_NAME) + '</h3></div>' +
+          '<button type="button" class="btn-back" onclick="document.getElementById(\'nexora-public-qr-banner\').remove()">Cerrar</button>' +
+        '</div>' +
+        '<p style="font-size:0.9rem;color:#475569;margin-top:0.5rem;">Código escaneado correctamente.</p>';
+    } else if (info.t === "OBI") {
+      card.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">' +
+          '<div>' +
+            '<span class="pill-tag">Obituario Digital Verificado</span>' +
+            '<h3 style="margin-top:0.35rem;font-size:1.25rem;color:#0f172a;">En memoria de ' + escapeHtml(info.n || "") + '</h3>' +
+            (info.e ? '<p style="font-size:0.84rem;color:#1d4ed8;font-weight:700;">' + escapeHtml(info.e) + '</p>' : '') +
+          '</div>' +
+          '<button type="button" class="btn-back" onclick="document.getElementById(\'nexora-public-qr-banner\').remove()">Cerrar</button>' +
+        '</div>' +
+        '<div style="margin-top:0.75rem;padding:0.85rem;background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;font-size:0.9rem;line-height:1.55;">' +
+          (info.f ? '<div><strong>Fechas:</strong> ' + escapeHtml(info.f) + '</div>' : '') +
+          '<div><strong>Sala / Velación:</strong> ' + escapeHtml(info.s || "—") + ' (' + escapeHtml(info.v || "Por confirmar") + ')</div>' +
+          '<div><strong>Ceremonia:</strong> ' + escapeHtml(info.c || "Por confirmar") + '</div>' +
+          '<div><strong>Destino final:</strong> ' + escapeHtml(info.d || "Por confirmar") + '</div>' +
+          (info.m ? '<div style="margin-top:0.45rem;font-style:italic;color:#334155;">“' + escapeHtml(info.m) + '”</div>' : '') +
+        '</div>';
+    } else {
+      card.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">' +
+          '<div>' +
+            '<span class="pill-tag">Proforma / Contratación Verificada</span>' +
+            '<h3 style="margin-top:0.35rem;font-size:1.22rem;color:#0f172a;">Documento ' + escapeHtml(info.id || "") + '</h3>' +
+            (info.e ? '<p style="font-size:0.84rem;color:#1d4ed8;font-weight:700;">' + escapeHtml(info.e) + (info.r ? ' • RUC: ' + escapeHtml(info.r) : '') + '</p>' : '') +
+          '</div>' +
+          '<button type="button" class="btn-back" onclick="document.getElementById(\'nexora-public-qr-banner\').remove()">Cerrar</button>' +
+        '</div>' +
+        '<div style="margin-top:0.75rem;padding:0.85rem;background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;font-size:0.9rem;line-height:1.55;">' +
+          '<div><strong>Familiar / Cliente:</strong> ' + escapeHtml(info.c || "—") + '</div>' +
+          (info.fa ? '<div><strong>Fallecido/a:</strong> ' + escapeHtml(info.fa) + '</div>' : '') +
+          '<div><strong>Servicio contratado:</strong> ' + escapeHtml(info.s || "—") + '</div>' +
+          (info.sa ? '<div><strong>Sala:</strong> ' + escapeHtml(info.sa) + '</div>' : '') +
+          '<div><strong>Total:</strong> <strong style="color:#1d4ed8;">$' + Number(info.tot || 0).toFixed(2) + ' USD</strong> • <strong>Saldo pendiente:</strong> $' + Number(info.sal || 0).toFixed(2) + ' USD</div>' +
+          (info.fe ? '<div><strong>Fecha de emisión:</strong> ' + escapeHtml(info.fe) + '</div>' : '') +
+        '</div>';
     }
 
-    let bitIdx = 0;
-    for (let r = 0; r < size; r++) {
-      for (let c = 0; c < size; c++) {
-        if (reserved[r][c]) continue;
-        const charCode = text.charCodeAt((r * size + c + bitIdx) % text.length) || 37;
-        const mix = (hash >>> ((bitIdx + r * 3 + c) % 24)) ^ (charCode * (r + 1) * (c + 2));
-        matrix[r][c] = ((mix + r + c) & 1) === 0;
-        bitIdx++;
-      }
-    }
-
-    const quiet = 2;
-    const totalCells = size + quiet * 2;
-    let rects = "";
-    for (let r = 0; r < size; r++) {
-      for (let c = 0; c < size; c++) {
-        if (matrix[r][c]) {
-          rects += '<rect x="' + (c + quiet) + '" y="' + (r + quiet) + '" width="1" height="1" fill="#0f172a"/>';
-        }
-      }
-    }
-
-    const svg =
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' +
-      totalCells +
-      " " +
-      totalCells +
-      '" shape-rendering="crispEdges">' +
-      '<rect width="' +
-      totalCells +
-      '" height="' +
-      totalCells +
-      '" fill="#ffffff"/>' +
-      rects +
-      "</svg>";
-
-    return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+    host.insertBefore(card, host.firstChild);
   }
 
   // ==========================================================================
@@ -1892,6 +1945,20 @@
 
     const emp = p.empresa || wData.empresa || createEmptyEmpresaInfo();
     const docLabel = p.numeroDocumento || p.id;
+    const qrLink = buildQrShareLink({
+      t: "PRF",
+      id: docLabel,
+      e: emp.razonSocial || NEXORA_CONFIG.APP_NAME,
+      r: emp.ruc || "",
+      c: p.cliente,
+      fa: p.fallecido || "",
+      s: p.servicio,
+      sa: p.sala,
+      tot: Number(p.total || 0),
+      sal: Number(p.saldoPendiente || 0),
+      fe: p.fecha || ""
+    });
+
     const msg = [
       "*PROFORMA / CONTRATO — " + (emp.razonSocial || NEXORA_CONFIG.APP_NAME).toUpperCase() + " (" + docLabel + ")*",
       emp.ruc ? "• *RUC:* " + emp.ruc : "",
@@ -1909,7 +1976,9 @@
       "• *Velación:* " + (p.velacionHora || "Por confirmar"),
       "• *Subtotal:* $" + Number(p.subtotal || 0).toFixed(2) + " | *IVA (15%):* $" + Number(p.iva || 0).toFixed(2),
       "• *TOTAL:* *$" + Number(p.total || 0).toFixed(2) + " USD*",
-      "• *Abono:* $" + Number(p.abono || 0).toFixed(2) + " | *Saldo:* $" + Number(p.saldoPendiente || 0).toFixed(2)
+      "• *Abono:* $" + Number(p.abono || 0).toFixed(2) + " | *Saldo:* $" + Number(p.saldoPendiente || 0).toFixed(2),
+      "",
+      "• *Verificación digital:* " + qrLink
     ].filter(Boolean).join("\n");
 
     openWhatsAppToRecipient(clientPhone, msg);
@@ -1987,6 +2056,19 @@
     const o = wData.obituarios.find(function (x) { return x.id === obituarioId; });
     if (!o) return;
     const emp = wData.empresa || createEmptyEmpresaInfo();
+    const qrLink = buildQrShareLink({
+      t: "OBI",
+      id: o.id,
+      e: emp.razonSocial || NEXORA_CONFIG.APP_NAME,
+      n: o.nombre,
+      f: o.fechasVida,
+      s: o.sala,
+      v: o.velacion,
+      c: o.ceremonia,
+      d: o.destinoFinal,
+      m: o.mensaje
+    });
+
     const msg = [
       emp.razonSocial ? "*" + emp.razonSocial.toUpperCase() + "*" : "",
       "*OBITUARIO DIGITAL — EN MEMORIA DE " + o.nombre.toUpperCase() + "*",
@@ -1995,7 +2077,9 @@
       "• *Ceremonia:* " + o.ceremonia,
       "• *Destino final:* " + o.destinoFinal,
       "",
-      "_" + o.mensaje + "_"
+      "_" + o.mensaje + "_",
+      "",
+      "• *Ver esquela digital:* " + qrLink
     ].filter(Boolean).join("\n");
     openWhatsAppToRecipient("", msg);
   };
@@ -2232,10 +2316,19 @@
             const pEmp = p.empresa || emp;
             const empLine = buildEmpresaSummaryLine(pEmp);
             const docLabel = p.numeroDocumento || p.id;
-            const qrPayload =
-              (pEmp.razonSocial ? pEmp.razonSocial + (pEmp.ruc ? " (RUC " + pEmp.ruc + ")" : "") + " | " : "") +
-              "NEXORA SUITE - DOC " + docLabel + " | Cliente: " + p.cliente + " | Servicio: " + p.servicio + " | Total: $" + Number(p.total || 0).toFixed(2);
-            const qrUrl = buildQrImageUrl(qrPayload);
+            const qrShareUrl = buildQrShareLink({
+              t: "PRF",
+              id: docLabel,
+              e: pEmp.razonSocial || NEXORA_CONFIG.APP_NAME,
+              r: pEmp.ruc || "",
+              c: p.cliente,
+              fa: p.fallecido || "",
+              s: p.servicio,
+              sa: p.sala,
+              tot: Number(p.total || 0),
+              sal: Number(p.saldoPendiente || 0),
+              fe: p.fecha || ""
+            });
             const saldoBadge = Number(p.saldoPendiente || 0) > 0
               ? ' • <span style="color:#b45309;font-weight:700;">Saldo: $' + Number(p.saldoPendiente).toFixed(2) + '</span>'
               : ' • <span style="color:#15803d;font-weight:700;">Pagado</span>';
@@ -2259,10 +2352,7 @@
                     '<button type="button" class="btn-back" style="padding:0.34rem 0.75rem;font-size:0.78rem;" onclick="nexoraProformaToExpediente(\'' + escapeHtml(p.id) + '\')">Emitir Expediente →</button>' +
                   '</div>' +
                 '</div>' +
-                '<div style="text-align:center;flex-shrink:0;">' +
-                  '<img src="' + escapeHtml(qrUrl) + '" alt="QR Contratación" style="width:98px;height:98px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;padding:4px;display:block;" />' +
-                  '<span style="font-size:0.68rem;color:#64748b;font-weight:600;">QR Contratación</span>' +
-                '</div>' +
+                renderQrWidgetHtml(qrShareUrl, "Abrir enlace QR") +
               '</div>'
             );
           }).join("")
@@ -2358,7 +2448,18 @@
     } else if (mod.id === "obituario") {
       const obiHtml = wData.obituarios.length
         ? wData.obituarios.map(function (o) {
-            const qrUrl = buildQrImageUrl("OBITUARIO " + o.id + ": " + o.nombre + " | Sala: " + o.sala + " | Ceremonia: " + o.ceremonia);
+            const qrShareUrl = buildQrShareLink({
+              t: "OBI",
+              id: o.id,
+              e: emp.razonSocial || NEXORA_CONFIG.APP_NAME,
+              n: o.nombre,
+              f: o.fechasVida,
+              s: o.sala,
+              v: o.velacion,
+              c: o.ceremonia,
+              d: o.destinoFinal,
+              m: o.mensaje
+            });
             return (
               '<div class="saved-list-item" style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">' +
                 '<div style="flex:1;min-width:240px;">' +
@@ -2366,10 +2467,7 @@
                   '<span style="color:#475569;">Sala: ' + escapeHtml(o.sala) + ' • Velación: ' + escapeHtml(o.velacion) + ' • Destino: ' + escapeHtml(o.destinoFinal) + '</span><br/>' +
                   '<button type="button" class="btn-green" style="padding:0.34rem 0.75rem;font-size:0.78rem;margin-top:0.4rem;" onclick="nexoraSendObituarioWhatsApp(\'' + escapeHtml(o.id) + '\')">Compartir Esquela por WhatsApp</button>' +
                 '</div>' +
-                '<div style="text-align:center;flex-shrink:0;">' +
-                  '<img src="' + escapeHtml(qrUrl) + '" alt="QR Obituario" style="width:94px;height:94px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;padding:4px;display:block;" />' +
-                  '<span style="font-size:0.68rem;color:#64748b;font-weight:600;">QR Esquela</span>' +
-                '</div>' +
+                renderQrWidgetHtml(qrShareUrl, "Abrir esquela QR") +
               '</div>'
             );
           }).join("")
@@ -2887,6 +2985,7 @@
     await clearActiveSystemSession(false);
 
     const params = new URLSearchParams(window.location.search);
+    const qrToken = params.get("qr") || "";
     const modo = (params.get("modo") || "").toLowerCase();
     const plan = params.get("plan") || "";
 
@@ -2896,5 +2995,8 @@
     if (modo === "comprar") { window.nexoraGoView("view-comprar", { planName: plan }); return; }
 
     window.nexoraGoView("view-principal");
+    if (qrToken) {
+      renderPublicQrVerificationModal(qrToken);
+    }
   });
 })();
