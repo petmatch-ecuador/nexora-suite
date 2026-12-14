@@ -1,5 +1,5 @@
 // ============================================================================
-// NEXORA SUITE - APP.JS (AISLAMIENTO POR CUENTA + NUBE SUPABASE + EMPRESA FIJA)
+// NEXORA SUITE - APP.JS (AISLAMIENTO POR CUENTA + NUBE SUPABASE + EMPRESA/LOGO)
 // Administradora principal: nexoraec@yahoo.com
 // Cuenta interna de pruebas con acceso completo: nexoraecpruebas@yahoo.com
 // ============================================================================
@@ -100,7 +100,7 @@
       id: "facturacion",
       title: "Facturación y Gastos",
       badge: "Finanzas",
-      desc: "Registra comprobantes con IVA, abonos/cobros, costos operativos, descarga automática de SKU y ganancia neta.",
+      desc: "Registra comprobantes reales con IVA, abonos/cobros, costos operativos, descarga automática de SKU y ganancia neta.",
       minTier: "corporativo",
       requiredPlanLabel: "Plan Corporativo"
     },
@@ -133,7 +133,9 @@
   let activeSystemUser = null;
   let memoryWorkspaceCache = null;
   let lastSyncStatusText = "Sincronizado";
-  let isEditingEmpresaHeader = false;
+  let pendingLogoDataUrl = "";
+  let miCuentaLogoDataUrl = "";
+  let isMiCuentaViewOpen = false;
 
   function createEmptyEmpresaInfo() {
     return {
@@ -141,7 +143,8 @@
       ruc: "",
       correo: "",
       telefonos: "",
-      direccion: ""
+      direccion: "",
+      logo: ""
     };
   }
 
@@ -168,7 +171,8 @@
         ruc: String(emp.ruc || "").trim(),
         correo: String(emp.correo || "").trim(),
         telefonos: String(emp.telefonos || "").trim(),
-        direccion: String(emp.direccion || "").trim()
+        direccion: String(emp.direccion || "").trim(),
+        logo: typeof emp.logo === "string" ? emp.logo : ""
       },
       proformas: Array.isArray(raw.proformas) ? raw.proformas : [],
       expedientes: Array.isArray(raw.expedientes) ? raw.expedientes : [],
@@ -288,7 +292,8 @@
     activeSystemUser = null;
     currentDashboardState = null;
     memoryWorkspaceCache = null;
-    isEditingEmpresaHeader = false;
+    isMiCuentaViewOpen = false;
+    miCuentaLogoDataUrl = "";
     lastSyncStatusText = "Sesión cerrada";
 
     try {
@@ -468,6 +473,109 @@
   }
 
   // ==========================================================================
+  // COMPACTACIÓN DE LOGO PARA GUARDADO EN NUBE / LOCAL
+  // ==========================================================================
+
+  function readAndResizeLogoFile(file, maxSize, callback) {
+    if (!file) {
+      callback("");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function (ev) {
+      const img = new Image();
+      img.onload = function () {
+        const size = maxSize || 160;
+        const canvas = document.createElement("canvas");
+        let w = img.width || size;
+        let h = img.height || size;
+        if (w > h && w > size) {
+          h = Math.round((h * size) / w);
+          w = size;
+        } else if (h >= w && h > size) {
+          w = Math.round((w * size) / h);
+          h = size;
+        }
+        canvas.width = Math.max(1, w);
+        canvas.height = Math.max(1, h);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        try {
+          callback(canvas.toDataURL("image/png", 0.85));
+        } catch (_) {
+          callback(String(ev.target.result || ""));
+        }
+      };
+      img.onerror = function () {
+        callback("");
+      };
+      img.src = String(ev.target.result || "");
+    };
+    reader.onerror = function () {
+      callback("");
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function injectOnboardingEmpresaFields() {
+    const demoPass = document.getElementById("demo-password");
+    if (demoPass && !document.getElementById("demo-empresa-extra")) {
+      const demoParent = demoPass.closest(".form-group") || demoPass.parentElement;
+      const wrap = document.createElement("div");
+      wrap.id = "demo-empresa-extra";
+      wrap.innerHTML =
+        '<div class="workspace-grid-2" style="margin-top:0.5rem;">' +
+          '<div class="form-group"><label>RUC de la empresa</label><input type="text" id="demo-ruc" placeholder="1790000000001" /></div>' +
+          '<div class="form-group"><label>Teléfono(s)</label><input type="text" id="demo-telefonos" placeholder="099... / 02..." /></div>' +
+        '</div>' +
+        '<div class="workspace-grid-2">' +
+          '<div class="form-group"><label>Dirección</label><input type="text" id="demo-direccion" placeholder="Ciudad, sector, calles" /></div>' +
+          '<div class="form-group"><label>Logo de la empresa (opcional)</label><input type="file" id="demo-logo-file" accept="image/*" /></div>' +
+        '</div>';
+      if (demoParent && demoParent.parentElement) {
+        demoParent.parentElement.insertBefore(wrap, demoParent.nextSibling);
+      }
+      const fileEl = document.getElementById("demo-logo-file");
+      if (fileEl) {
+        fileEl.addEventListener("change", function (e) {
+          const f = e.target && e.target.files && e.target.files[0];
+          readAndResizeLogoFile(f, 160, function (dataUrl) {
+            pendingLogoDataUrl = dataUrl;
+          });
+        });
+      }
+    }
+
+    const regPass = document.getElementById("reg-password");
+    if (regPass && !document.getElementById("reg-empresa-extra")) {
+      const regParent = regPass.closest(".form-group") || regPass.parentElement;
+      const wrapReg = document.createElement("div");
+      wrapReg.id = "reg-empresa-extra";
+      wrapReg.innerHTML =
+        '<div class="workspace-grid-2" style="margin-top:0.5rem;">' +
+          '<div class="form-group"><label>RUC de la empresa</label><input type="text" id="reg-ruc" placeholder="1790000000001" /></div>' +
+          '<div class="form-group"><label>Teléfono(s)</label><input type="text" id="reg-telefonos" placeholder="099... / 02..." /></div>' +
+        '</div>' +
+        '<div class="workspace-grid-2">' +
+          '<div class="form-group"><label>Dirección</label><input type="text" id="reg-direccion" placeholder="Ciudad, sector, calles" /></div>' +
+          '<div class="form-group"><label>Logo de la empresa (opcional)</label><input type="file" id="reg-logo-file" accept="image/*" /></div>' +
+        '</div>';
+      if (regParent && regParent.parentElement) {
+        regParent.parentElement.insertBefore(wrapReg, regParent.nextSibling);
+      }
+      const regFileEl = document.getElementById("reg-logo-file");
+      if (regFileEl) {
+        regFileEl.addEventListener("change", function (e) {
+          const f = e.target && e.target.files && e.target.files[0];
+          readAndResizeLogoFile(f, 160, function (dataUrl) {
+            pendingLogoDataUrl = dataUrl;
+          });
+        });
+      }
+    }
+  }
+
+  // ==========================================================================
   // PERSISTENCIA MULTIDISPOSITIVO AISLADA POR CUENTA (SUPABASE + CACHÉ LOCAL)
   // ==========================================================================
 
@@ -616,73 +724,143 @@
   }
 
   // ==========================================================================
-  // ENCABEZADO FIJO DE EMPRESA EN EL PANEL (CONFIGURACIÓN ÚNICA Y EDITABLE)
+  // BANNER CORPORATIVO SUPERIOR (LOGO + DATOS) Y VISTA "MI CUENTA"
   // ==========================================================================
 
-  function renderEmpresaFixedBanner() {
-    const host = document.getElementById("empresa-header-banner");
+  function getEmpresaInitials(name) {
+    const parts = String(name || "NS").trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return "NS";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+
+  function renderEmpresaBanner() {
+    const host = document.getElementById("empresa-banner-container");
     if (!host) return;
     const emp = ensureEmpresaDefaults(getWorkspaceData()).empresa;
 
-    const summaryHtml =
-      '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">' +
-        '<div>' +
-          '<div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#93c5fd;">Datos de Empresa Emisora (Encabezado Fijo)</div>' +
-          '<div style="font-size:1.05rem;font-weight:800;color:#ffffff;margin-top:0.15rem;">' + escapeHtml(emp.razonSocial || "Empresa sin configurar") + '</div>' +
-          '<div style="font-size:0.82rem;color:#cbd5e1;margin-top:0.2rem;">' +
-            (emp.ruc ? 'RUC: <strong>' + escapeHtml(emp.ruc) + '</strong> • ' : 'RUC: <em>Pendiente</em> • ') +
-            (emp.telefonos ? 'Tel: ' + escapeHtml(emp.telefonos) + ' • ' : '') +
-            (emp.correo ? escapeHtml(emp.correo) : '') +
-            (emp.direccion ? ' • ' + escapeHtml(emp.direccion) : '') +
-          '</div>' +
-        '</div>' +
-        '<button type="button" class="btn-back" style="padding:0.38rem 0.8rem;font-size:0.8rem;background:#1e293b;color:#f8fafc;border-color:#475569;" onclick="nexoraToggleEditEmpresa()">' +
-          (isEditingEmpresaHeader ? "Cancelar edición" : "Editar datos empresa") +
-        '</button>' +
-      '</div>';
-
-    const editFormHtml = isEditingEmpresaHeader
-      ? '<div style="margin-top:0.9rem;padding-top:0.85rem;border-top:1px solid rgba(148,163,184,0.28);">' +
-          '<div class="workspace-grid-3">' +
-            '<div class="form-group" style="margin-bottom:0.55rem;"><label style="color:#e2e8f0;">Razón social / Empresa</label><input type="text" id="hdr-emp-razon" value="' + escapeHtml(emp.razonSocial) + '" placeholder="Nombre comercial o razón social" /></div>' +
-            '<div class="form-group" style="margin-bottom:0.55rem;"><label style="color:#e2e8f0;">RUC</label><input type="text" id="hdr-emp-ruc" value="' + escapeHtml(emp.ruc) + '" placeholder="1790000000001" /></div>' +
-            '<div class="form-group" style="margin-bottom:0.55rem;"><label style="color:#e2e8f0;">Teléfono(s)</label><input type="text" id="hdr-emp-telefonos" value="' + escapeHtml(emp.telefonos) + '" placeholder="099... / 02..." /></div>' +
-          '</div>' +
-          '<div class="workspace-grid-2">' +
-            '<div class="form-group" style="margin-bottom:0.65rem;"><label style="color:#e2e8f0;">Correo de la empresa</label><input type="email" id="hdr-emp-correo" value="' + escapeHtml(emp.correo) + '" placeholder="contacto@empresa.com" /></div>' +
-            '<div class="form-group" style="margin-bottom:0.65rem;"><label style="color:#e2e8f0;">Dirección</label><input type="text" id="hdr-emp-direccion" value="' + escapeHtml(emp.direccion) + '" placeholder="Ciudad, sector, calles" /></div>' +
-          '</div>' +
-          '<button type="button" class="btn-green" style="padding:0.42rem 0.9rem;font-size:0.82rem;" onclick="nexoraSaveFixedEmpresa()">Guardar Encabezado de Empresa</button>' +
-        '</div>'
-      : "";
+    const logoHtml = emp.logo
+      ? '<img src="' + escapeHtml(emp.logo) + '" alt="Logo empresa" style="width:54px;height:54px;object-fit:contain;border-radius:10px;background:#ffffff;padding:4px;border:1px solid rgba(148,163,184,0.35);flex-shrink:0;" />'
+      : '<div style="width:54px;height:54px;border-radius:10px;background:#1d4ed8;color:#ffffff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.15rem;flex-shrink:0;">' + escapeHtml(getEmpresaInitials(emp.razonSocial)) + '</div>';
 
     host.innerHTML =
-      '<div style="background:#0f172a;color:#f8fafc;border:1px solid rgba(148,163,184,0.3);border-radius:12px;padding:0.9rem 1.1rem;margin-bottom:1rem;">' +
-        summaryHtml +
-        editFormHtml +
+      '<div style="background:#0f172a;color:#f8fafc;border:1px solid rgba(148,163,184,0.3);border-radius:14px;padding:0.95rem 1.2rem;margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">' +
+        '<div style="display:flex;align-items:center;gap:0.9rem;min-width:240px;flex:1;">' +
+          logoHtml +
+          '<div>' +
+            '<div style="font-size:1.08rem;font-weight:800;color:#ffffff;">' + escapeHtml(emp.razonSocial || "Empresa por configurar") + '</div>' +
+            '<div style="font-size:0.82rem;color:#cbd5e1;margin-top:0.2rem;">' +
+              (emp.ruc ? 'RUC: <strong>' + escapeHtml(emp.ruc) + '</strong> • ' : 'RUC no registrado • ') +
+              (emp.telefonos ? 'Tel: ' + escapeHtml(emp.telefonos) + ' • ' : '') +
+              (emp.correo ? escapeHtml(emp.correo) : '') +
+            '</div>' +
+            (emp.direccion
+              ? '<div style="font-size:0.78rem;color:#94a3b8;margin-top:0.12rem;">Dirección: ' + escapeHtml(emp.direccion) + '</div>'
+              : '') +
+          '</div>' +
+        '</div>' +
+        '<button type="button" class="btn-back" style="padding:0.45rem 0.9rem;font-size:0.82rem;background:#1e293b;color:#f8fafc;border-color:#475569;" onclick="nexoraOpenMiCuenta()">' +
+          (isMiCuentaViewOpen ? "Volver a módulos" : "Mi Cuenta") +
+        '</button>' +
       '</div>';
   }
 
-  window.nexoraToggleEditEmpresa = function () {
-    isEditingEmpresaHeader = !isEditingEmpresaHeader;
-    renderEmpresaFixedBanner();
+  window.nexoraOpenMiCuenta = function () {
+    if (!currentDashboardState) return;
+    isMiCuentaViewOpen = true;
+    renderEmpresaBanner();
+
+    document.querySelectorAll(".sidebar-mod-btn").forEach(function (btn) {
+      btn.classList.remove("active");
+    });
+
+    const box = document.getElementById("module-workspace-box");
+    if (!box) return;
+
+    const emp = ensureEmpresaDefaults(getWorkspaceData()).empresa;
+    miCuentaLogoDataUrl = emp.logo || "";
+
+    const previewLogoHtml = miCuentaLogoDataUrl
+      ? '<img id="micuenta-logo-preview" src="' + escapeHtml(miCuentaLogoDataUrl) + '" alt="Vista previa logo" style="width:72px;height:72px;object-fit:contain;border-radius:10px;border:1px solid #cbd5e1;background:#ffffff;padding:4px;" />'
+      : '<div id="micuenta-logo-preview" style="width:72px;height:72px;border-radius:10px;border:1px dashed #94a3b8;background:#f8fafc;color:#475569;display:flex;align-items:center;justify-content:center;font-size:0.75rem;font-weight:700;">Sin logo</div>';
+
+    box.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;margin-bottom:0.85rem;">' +
+        '<div>' +
+          '<span class="pill-tag" style="margin-bottom:0.35rem;">Mi Cuenta</span>' +
+          '<h3 style="font-size:1.3rem;font-weight:800;color:#0f172a;">Datos de Empresa y Cuenta</h3>' +
+          '<p style="font-size:0.88rem;color:#475569;margin-top:0.2rem;">Actualiza los datos de la empresa emisora (incluido RUC, teléfonos, dirección y logo) cuando lo necesites.</p>' +
+        '</div>' +
+        '<button type="button" class="btn-back" onclick="nexoraCloseMiCuenta()">Ir a Proformas</button>' +
+      '</div>' +
+      '<form onsubmit="nexoraSaveMiCuenta(event)">' +
+        '<div class="workspace-grid-3">' +
+          '<div class="form-group"><label>Razón social / Nombre comercial</label><input type="text" id="mc-razon" value="' + escapeHtml(emp.razonSocial) + '" required /></div>' +
+          '<div class="form-group"><label>RUC</label><input type="text" id="mc-ruc" value="' + escapeHtml(emp.ruc) + '" placeholder="1790000000001" /></div>' +
+          '<div class="form-group"><label>Teléfono(s)</label><input type="text" id="mc-telefonos" value="' + escapeHtml(emp.telefonos) + '" placeholder="099... / 02..." /></div>' +
+        '</div>' +
+        '<div class="workspace-grid-2">' +
+          '<div class="form-group"><label>Correo de contacto</label><input type="email" id="mc-correo" value="' + escapeHtml(emp.correo) + '" /></div>' +
+          '<div class="form-group"><label>Dirección</label><input type="text" id="mc-direccion" value="' + escapeHtml(emp.direccion) + '" placeholder="Ciudad, sector, calles" /></div>' +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1rem;padding:0.75rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">' +
+          previewLogoHtml +
+          '<div style="flex:1;min-width:220px;">' +
+            '<label style="display:block;font-size:0.82rem;font-weight:700;color:#334155;margin-bottom:0.35rem;">Logo de la empresa</label>' +
+            '<input type="file" id="mc-logo-file" accept="image/*" />' +
+            '<div style="margin-top:0.4rem;">' +
+              '<button type="button" class="btn-back" style="padding:0.25rem 0.65rem;font-size:0.76rem;" onclick="nexoraClearMiCuentaLogo()">Quitar logo</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div id="mc-status" class="status-msg"></div>' +
+        '<button type="submit" class="btn-navy">Guardar Cambios de Empresa</button>' +
+      '</form>';
+
+    const fileInput = document.getElementById("mc-logo-file");
+    if (fileInput) {
+      fileInput.addEventListener("change", function (ev) {
+        const f = ev.target && ev.target.files && ev.target.files[0];
+        readAndResizeLogoFile(f, 160, function (dataUrl) {
+          miCuentaLogoDataUrl = dataUrl;
+          window.nexoraOpenMiCuenta();
+        });
+      });
+    }
   };
 
-  window.nexoraSaveFixedEmpresa = async function () {
+  window.nexoraClearMiCuentaLogo = function () {
+    miCuentaLogoDataUrl = "";
+    window.nexoraOpenMiCuenta();
+  };
+
+  window.nexoraCloseMiCuenta = function () {
+    isMiCuentaViewOpen = false;
+    renderEmpresaBanner();
+    window.nexoraSelectModule("proformas");
+  };
+
+  window.nexoraSaveMiCuenta = async function (event) {
+    event.preventDefault();
     const data = ensureEmpresaDefaults(getWorkspaceData());
     data.empresa = {
-      razonSocial: String(document.getElementById("hdr-emp-razon")?.value || "").trim(),
-      ruc: String(document.getElementById("hdr-emp-ruc")?.value || "").trim(),
-      telefonos: String(document.getElementById("hdr-emp-telefonos")?.value || "").trim(),
-      correo: String(document.getElementById("hdr-emp-correo")?.value || "").trim(),
-      direccion: String(document.getElementById("hdr-emp-direccion")?.value || "").trim()
+      razonSocial: String(document.getElementById("mc-razon")?.value || "").trim(),
+      ruc: String(document.getElementById("mc-ruc")?.value || "").trim(),
+      telefonos: String(document.getElementById("mc-telefonos")?.value || "").trim(),
+      correo: String(document.getElementById("mc-correo")?.value || "").trim(),
+      direccion: String(document.getElementById("mc-direccion")?.value || "").trim(),
+      logo: miCuentaLogoDataUrl || ""
     };
-    isEditingEmpresaHeader = false;
+    if (currentDashboardState && data.empresa.razonSocial) {
+      currentDashboardState.clientName = data.empresa.razonSocial;
+      const welcomeEl = document.getElementById("user-welcome-text");
+      if (welcomeEl) {
+        welcomeEl.textContent = "Sesión de " + currentDashboardState.clientName + " (" + currentDashboardState.email + ")";
+      }
+    }
     await saveWorkspaceData(data);
-    renderEmpresaFixedBanner();
-    const activeBtn = document.querySelector(".sidebar-mod-btn.active");
-    const activeModId = (activeBtn && activeBtn.dataset.modId) || "proformas";
-    window.nexoraSelectModule(activeModId);
+    renderEmpresaBanner();
+    showStatusMessage("mc-status", "Datos de la empresa guardados y sincronizados en el banner, proformas y reportes.", "success");
   };
 
   function buildEmpresaSummaryLine(emp) {
@@ -727,6 +905,7 @@
     });
 
     hideInternalDuplicateLogoutButtons();
+    injectOnboardingEmpresaFields();
 
     if (opts.planName) {
       selectPlanOption(opts.planName);
@@ -877,6 +1056,10 @@
     const org = orgInput ? String(orgInput.value || "").trim() : "";
     const email = emailInput ? normalizeEmail(emailInput.value) : "";
     const password = String(passInput ? passInput.value || "" : "");
+    const ruc = String(document.getElementById("demo-ruc")?.value || "").trim();
+    const telefonos = String(document.getElementById("demo-telefonos")?.value || "").trim();
+    const direccion = String(document.getElementById("demo-direccion")?.value || "").trim();
+    const logo = pendingLogoDataUrl || "";
 
     if (!org) {
       showStatusMessage("demo-status", "El nombre de la funeraria o empresa es obligatorio.", "error");
@@ -959,8 +1142,15 @@
       }
 
       const initialWorkspace = createEmptyWorkspace();
-      initialWorkspace.empresa.razonSocial = org;
-      initialWorkspace.empresa.correo = email;
+      initialWorkspace.empresa = {
+        razonSocial: org,
+        ruc: ruc,
+        telefonos: telefonos,
+        direccion: direccion,
+        correo: email,
+        logo: logo
+      };
+      pendingLogoDataUrl = "";
       writeLocalWorkspace(email, initialWorkspace);
 
       let activeUser = sign.data?.user || null;
@@ -973,6 +1163,7 @@
 
       if (activeUser && (sign.data?.session || (await sb.auth.getSession())?.data?.session)) {
         updateHeaderSessionButton(activeUser);
+        await pushWorkspaceToCloud(email, initialWorkspace);
         await handleAuthenticatedUser(activeUser);
       } else {
         const loginEmail = document.getElementById("login-correo");
@@ -1005,6 +1196,10 @@
     const email = normalizeEmail(document.getElementById("reg-correo")?.value);
     const code = normalizeLicenseCode(document.getElementById("reg-codigo")?.value);
     const password = String(document.getElementById("reg-password")?.value || "");
+    const ruc = String(document.getElementById("reg-ruc")?.value || "").trim();
+    const telefonos = String(document.getElementById("reg-telefonos")?.value || "").trim();
+    const direccion = String(document.getElementById("reg-direccion")?.value || "").trim();
+    const logo = pendingLogoDataUrl || "";
 
     if (!isValidEmail(email)) {
       showStatusMessage("registro-status", "Ingresa un correo electrónico válido.", "error");
@@ -1066,8 +1261,15 @@
       }
 
       const initialWorkspace = createEmptyWorkspace();
-      initialWorkspace.empresa.razonSocial = orgName;
-      initialWorkspace.empresa.correo = email;
+      initialWorkspace.empresa = {
+        razonSocial: orgName,
+        ruc: ruc,
+        telefonos: telefonos,
+        direccion: direccion,
+        correo: email,
+        logo: logo
+      };
+      pendingLogoDataUrl = "";
       writeLocalWorkspace(email, initialWorkspace);
 
       await sb.rpc("nexora_marcar_licencia_usada", {
@@ -1244,9 +1446,14 @@
     updateHeaderSessionButton(user);
     await syncWorkspaceFromCloud(user.email);
 
+    const wsEmpresa = ensureEmpresaDefaults(getWorkspaceData()).empresa;
+    const displayCompanyName =
+      wsEmpresa.razonSocial ||
+      (saasTestAdmin ? "Cuenta Operativa Completa" : (meta.nombre_cliente || user.email));
+
     renderClientDashboard({
       email: user.email,
-      clientName: saasTestAdmin ? "Cuenta Operativa Completa" : (meta.nombre_cliente || user.email),
+      clientName: displayCompanyName,
       plan: saasTestAdmin ? "Plan Corporativo" : (licStatus.plan || meta.plan || "Demo Completa (3 Días)"),
       licenseCode: saasTestAdmin ? "NXR-FULL-ACCESS" : (licStatus.codigo || meta.codigo_licencia || "Verificada"),
       estado: licStatus.estado || "activa",
@@ -1257,7 +1464,7 @@
   }
 
   // ==========================================================================
-  // FÓRMULAS Y CÁLCULOS OPERATIVOS DE FUNERARIA
+  // FÓRMULAS Y CÁLCULOS OPERATIVOS DE FUNERARIA (PROFORMAS Y FACTURAS REALES)
   // ==========================================================================
 
   function calcularDesgloseActual() {
@@ -1290,6 +1497,7 @@
     if (!box) return;
     const d = calcularDesgloseActual();
     const emp = ensureEmpresaDefaults(getWorkspaceData()).empresa;
+    const docRef = String(document.getElementById("prof-doc-ref")?.value || "").trim();
 
     const empHeaderHtml =
       '<div style="margin-bottom:0.65rem;padding-bottom:0.55rem;border-bottom:1px solid rgba(148,163,184,0.25);">' +
@@ -1300,6 +1508,7 @@
           (emp.correo ? escapeHtml(emp.correo) : '') +
         '</div>' +
         (emp.direccion ? '<div style="font-size:0.76rem;color:#94a3b8;">Dirección: ' + escapeHtml(emp.direccion) + '</div>' : '') +
+        (docRef ? '<div style="font-size:0.78rem;color:#fde68a;margin-top:0.2rem;">Documento / Factura / Proforma Ref.: <strong>' + escapeHtml(docRef) + '</strong></div>' : '') +
       '</div>';
 
     box.innerHTML =
@@ -1358,6 +1567,7 @@
     if (!cliente) return;
     const d = calcularDesgloseActual();
     const skuVinculado = String(document.getElementById("prof-sku")?.value || "").trim().toUpperCase();
+    const docRef = String(document.getElementById("prof-doc-ref")?.value || "").trim();
     const data = ensureEmpresaDefaults(getWorkspaceData());
     const empresaSnapshot = Object.assign({}, data.empresa);
 
@@ -1370,8 +1580,10 @@
       }
     }
 
+    const generatedId = "PRF-" + Math.floor(1000 + Math.random() * 9000);
     data.proformas.unshift({
-      id: "PRF-" + Math.floor(1000 + Math.random() * 9000),
+      id: generatedId,
+      numeroDocumento: docRef || generatedId,
       empresa: empresaSnapshot,
       cliente: cliente,
       fallecido: String(document.getElementById("prof-fallecido")?.value || "").trim(),
@@ -1402,6 +1614,7 @@
     const wData = getWorkspaceData();
     const p = wData.proformas.find(function (x) { return x.id === proformaId; });
     if (!p) return;
+    const docLabel = p.numeroDocumento || p.id;
     window.nexoraSelectModule("expedientes");
     setTimeout(function () {
       const fall = document.getElementById("exp-fallecido");
@@ -1419,8 +1632,29 @@
       if (saldo) saldo.value = Number(p.saldoPendiente || 0).toFixed(2);
       if (obs) {
         obs.value =
-          "Contrato " + p.id + " (" + p.servicio + " • " + p.sala + " • Total $" + Number(p.total || 0).toFixed(2) + ")";
+          "Doc/Proforma " + docLabel + " (" + p.servicio + " • " + p.sala + " • Total $" + Number(p.total || 0).toFixed(2) + ")";
       }
+    }, 20);
+  };
+
+  window.nexoraProformaToFactura = function (proformaId) {
+    const wData = getWorkspaceData();
+    const p = wData.proformas.find(function (x) { return x.id === proformaId; });
+    if (!p) return;
+    const docNum = p.numeroDocumento || p.id;
+    window.nexoraSelectModule("facturacion");
+    setTimeout(function () {
+      const numEl = document.getElementById("fac-numero");
+      const cliEl = document.getElementById("fac-cliente");
+      const subEl = document.getElementById("fac-subtotal");
+      const aboEl = document.getElementById("fac-abono");
+      const skuEl = document.getElementById("fac-sku-descuento");
+      if (numEl) numEl.value = docNum;
+      if (cliEl) cliEl.value = p.cliente || "";
+      if (subEl) subEl.value = Number(p.subtotal || 0).toFixed(2);
+      if (aboEl) aboEl.value = Number(p.abono || 0).toFixed(2);
+      if (skuEl && p.skuVinculado) skuEl.value = p.skuVinculado;
+      window.nexoraRefreshFacturaPreview();
     }, 20);
   };
 
@@ -1444,8 +1678,9 @@
     }
 
     const emp = p.empresa || wData.empresa || createEmptyEmpresaInfo();
+    const docLabel = p.numeroDocumento || p.id;
     const msg = [
-      "*PROFORMA Y CONTRATACIÓN — " + (emp.razonSocial || NEXORA_CONFIG.APP_NAME).toUpperCase() + " (" + p.id + ")*",
+      "*PROFORMA / CONTRATO — " + (emp.razonSocial || NEXORA_CONFIG.APP_NAME).toUpperCase() + " (" + docLabel + ")*",
       emp.ruc ? "• *RUC:* " + emp.ruc : "",
       emp.telefonos ? "• *Teléfonos empresa:* " + emp.telefonos : "",
       emp.correo ? "• *Correo empresa:* " + emp.correo : "",
@@ -1654,7 +1889,7 @@
     const gastoOperativo = roundMoney(Math.max(0, Number.isFinite(rawGas) ? rawGas : 0));
     const skuDescuento = String(document.getElementById("fac-sku-descuento")?.value || "").trim().toUpperCase();
 
-    const data = getWorkspaceData();
+    const data = ensureEmpresaDefaults(getWorkspaceData());
 
     if (skuDescuento) {
       const invIdx = data.inventario.findIndex(function (i) {
@@ -1667,6 +1902,7 @@
 
     data.facturas.unshift({
       id: "FAC-" + Math.floor(1000 + Math.random() * 9000),
+      empresa: Object.assign({}, data.empresa),
       comprobante: comprobante,
       cliente: cliente,
       pago: String(document.getElementById("fac-pago")?.value || "Transferencia").trim(),
@@ -1744,6 +1980,8 @@
 
   window.nexoraSelectModule = function (moduleId) {
     if (!currentDashboardState) return;
+    isMiCuentaViewOpen = false;
+    renderEmpresaBanner();
 
     const mod = NEXORA_MODULES.find(function (m) { return m.id === moduleId; }) || NEXORA_MODULES[0];
     const isExpired = currentDashboardState.estado === "vencida";
@@ -1780,9 +2018,10 @@
         ? wData.proformas.map(function (p) {
             const pEmp = p.empresa || emp;
             const empLine = buildEmpresaSummaryLine(pEmp);
+            const docLabel = p.numeroDocumento || p.id;
             const qrPayload =
               (pEmp.razonSocial ? pEmp.razonSocial + (pEmp.ruc ? " (RUC " + pEmp.ruc + ")" : "") + " | " : "") +
-              "NEXORA SUITE - CONTRATO " + p.id + " | Cliente: " + p.cliente + " | Servicio: " + p.servicio + " | Total: $" + Number(p.total || 0).toFixed(2);
+              "NEXORA SUITE - DOC " + docLabel + " | Cliente: " + p.cliente + " | Servicio: " + p.servicio + " | Total: $" + Number(p.total || 0).toFixed(2);
             const qrUrl = buildQrImageUrl(qrPayload);
             const saldoBadge = Number(p.saldoPendiente || 0) > 0
               ? ' • <span style="color:#b45309;font-weight:700;">Saldo: $' + Number(p.saldoPendiente).toFixed(2) + '</span>'
@@ -1793,12 +2032,13 @@
               '<div class="saved-list-item" style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;">' +
                 '<div>' +
                   (empLine ? '<div style="font-size:0.76rem;color:#1e3a8a;background:#eff6ff;padding:0.28rem 0.55rem;border-radius:6px;margin-bottom:0.35rem;font-weight:600;">Emisor: ' + escapeHtml(empLine) + '</div>' : '') +
-                  '<strong style="color:#0f172a;">' + escapeHtml(p.id) + ' — ' + escapeHtml(p.cliente) + '</strong> (' + escapeHtml(p.fecha) + ')' + saldoBadge + phoneLabel + '<br/>' +
+                  '<strong style="color:#0f172a;">' + escapeHtml(docLabel) + ' — ' + escapeHtml(p.cliente) + '</strong> (' + escapeHtml(p.fecha) + ')' + saldoBadge + phoneLabel + '<br/>' +
                   (p.fallecido ? '<span style="font-size:0.82rem;color:#334155;">Fallecido/a: <strong>' + escapeHtml(p.fallecido) + '</strong></span><br/>' : '') +
                   '<span style="color:#475569;">' + escapeHtml(p.servicio) + ' • ' + escapeHtml(p.sala) + ' • ' + escapeHtml(p.cofre) + '</span><br/>' +
                   '<strong style="color:#1d4ed8;">Total: $' + Number(p.total || 0).toFixed(2) + ' USD</strong>' +
                   '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.45rem;">' +
                     '<button type="button" class="btn-green" style="padding:0.34rem 0.75rem;font-size:0.78rem;" onclick="nexoraSendProformaWhatsApp(\'' + escapeHtml(p.id) + '\')">Enviar al cliente por WhatsApp</button>' +
+                    '<button type="button" class="btn-navy" style="padding:0.34rem 0.75rem;font-size:0.78rem;" onclick="nexoraProformaToFactura(\'' + escapeHtml(p.id) + '\')">Emitir Factura / Contrato</button>' +
                     '<button type="button" class="btn-back" style="padding:0.34rem 0.75rem;font-size:0.78rem;" onclick="nexoraProformaToExpediente(\'' + escapeHtml(p.id) + '\')">Emitir Expediente →</button>' +
                   '</div>' +
                 '</div>' +
@@ -1812,11 +2052,12 @@
         buildExecutiveHeaderHtml(mod, wData.proformas.length + " registrados", "Habilitado") +
         '<form onsubmit="nexoraSaveProforma(event)">' +
           '<div class="workspace-grid-3">' +
+            '<div class="form-group"><label>N.º Proforma / Factura de referencia</label><input type="text" id="prof-doc-ref" placeholder="Ej. PRF-001-102 o 001-001-000000120" oninput="nexoraRefreshDesglose()" /></div>' +
             '<div class="form-group"><label>Familiar responsable / cliente</label><input type="text" id="prof-cliente" placeholder="Nombre y apellido" required /></div>' +
             '<div class="form-group"><label>Nombre del fallecido/a</label><input type="text" id="prof-fallecido" placeholder="Opcional al cotizar" /></div>' +
-            '<div class="form-group"><label>Cédula / RUC</label><input type="text" id="prof-identificacion" placeholder="Cédula o RUC" /></div>' +
           '</div>' +
-          '<div class="workspace-grid-2">' +
+          '<div class="workspace-grid-3">' +
+            '<div class="form-group"><label>Cédula / RUC</label><input type="text" id="prof-identificacion" placeholder="Cédula o RUC" /></div>' +
             '<div class="form-group"><label>Teléfono WhatsApp del cliente</label><input type="text" id="prof-telefono" placeholder="0991234567" required /></div>' +
             '<div class="form-group"><label>Correo electrónico</label><input type="email" id="prof-correo" placeholder="correo@ejemplo.com" /></div>' +
           '</div>' +
@@ -2040,7 +2281,7 @@
         buildExecutiveHeaderHtml(mod, wData.facturas.length + " registros", "Habilitado") +
         '<form onsubmit="nexoraSaveFactura(event)">' +
           '<div class="workspace-grid-3">' +
-            '<div class="form-group"><label>N.º de comprobante</label><input type="text" id="fac-numero" placeholder="001-001-000000125" required /></div>' +
+            '<div class="form-group"><label>N.º de comprobante / proforma real</label><input type="text" id="fac-numero" placeholder="001-001-000000125" required /></div>' +
             '<div class="form-group"><label>Cliente / Razón social</label><input type="text" id="fac-cliente" placeholder="Nombre o empresa" required /></div>' +
             '<div class="form-group"><label>Forma de pago</label><select id="fac-pago"><option value="Transferencia">Transferencia</option><option value="Efectivo">Efectivo</option><option value="Tarjeta">Tarjeta</option><option value="Crédito / Convenio">Crédito / Convenio</option></select></div>' +
           '</div>' +
@@ -2117,13 +2358,13 @@
     }
   };
 
-  function ensureEmpresaHeaderContainer() {
+  function ensureEmpresaBannerContainer() {
     const dash = document.getElementById("view-dashboard");
     if (!dash) return null;
-    let banner = document.getElementById("empresa-header-banner");
+    let banner = document.getElementById("empresa-banner-container");
     if (!banner) {
       banner = document.createElement("div");
-      banner.id = "empresa-header-banner";
+      banner.id = "empresa-banner-container";
       dash.insertBefore(banner, dash.firstChild);
     }
     return banner;
@@ -2131,9 +2372,9 @@
 
   function renderClientDashboard(info) {
     currentDashboardState = info;
-    isEditingEmpresaHeader = false;
-    ensureEmpresaHeaderContainer();
-    renderEmpresaFixedBanner();
+    isMiCuentaViewOpen = false;
+    ensureEmpresaBannerContainer();
+    renderEmpresaBanner();
 
     const badgeEl = document.getElementById("user-plan-badge");
     const welcomeEl = document.getElementById("user-welcome-text");
@@ -2387,6 +2628,7 @@
 
   document.addEventListener("DOMContentLoaded", async function () {
     hideInternalDuplicateLogoutButtons();
+    injectOnboardingEmpresaFields();
 
     const sb = getSupabaseClient();
     const rawHash = window.location.hash || "";
