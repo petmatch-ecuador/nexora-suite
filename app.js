@@ -261,7 +261,6 @@
     const demoBtn = document.getElementById("btn-top-demo");
     const loginGoMainBtn = document.getElementById("btn-login-go-main");
 
-    // Limpiar cualquier botón inyectado previamente si existiera
     ["view-dashboard", "view-admin"].forEach(function (viewId) {
       const extraBtn = document.getElementById("btn-inline-logout-" + viewId);
       if (extraBtn) extraBtn.remove();
@@ -271,7 +270,6 @@
       if (navLinks) navLinks.style.display = "none";
       if (demoBtn) demoBtn.style.display = "none";
       if (loginGoMainBtn) loginGoMainBtn.style.display = "none";
-      // Ocultar el botón del encabezado superior porque la vista ya tiene su único botón "Cerrar Sesión"
       if (loginBtn) loginBtn.style.display = "none";
     } else {
       if (navLinks) navLinks.style.display = "";
@@ -1057,7 +1055,7 @@
     const extraRaw = Number(document.getElementById("prof-extra")?.value || 0);
     const abonoRaw = Number(document.getElementById("prof-abono")?.value || 0);
 
-    const pExtra = roundMoney(Math.max(0, extraRaw));
+    const pExtra = roundMoney(Math.max(0, Number.isFinite(extraRaw) ? extraRaw : 0));
     const pSrv = roundMoney(CATALOGO_CONTRATACION.servicios[srv] || 0);
     const pSala = roundMoney(CATALOGO_CONTRATACION.salas[sala] || 0);
     const pCofre = roundMoney(CATALOGO_CONTRATACION.cofres[cofre] || 0);
@@ -1067,7 +1065,7 @@
     const subtotal = roundMoney(pSrv + pSala + pCofre + pTras + pAdi + pExtra);
     const iva = roundMoney(subtotal * IVA_RATE);
     const total = roundMoney(subtotal + iva);
-    const abono = roundMoney(Math.min(total, Math.max(0, abonoRaw)));
+    const abono = roundMoney(Math.min(total, Math.max(0, Number.isFinite(abonoRaw) ? abonoRaw : 0)));
     const saldoPendiente = roundMoney(Math.max(0, total - abono));
 
     return { srv, pSrv, sala, pSala, cofre, pCofre, traslado, pTras, adicional, pAdi, pExtra, subtotal, iva, total, abono, saldoPendiente };
@@ -1100,9 +1098,13 @@
   window.nexoraRefreshFacturaPreview = function () {
     const box = document.getElementById("fac-preview-box");
     if (!box) return;
-    const subtotal = roundMoney(Math.max(0, Number(document.getElementById("fac-subtotal")?.value || 0)));
-    const gasto = roundMoney(Math.max(0, Number(document.getElementById("fac-gasto")?.value || 0)));
-    const abono = roundMoney(Math.max(0, Number(document.getElementById("fac-abono")?.value || 0)));
+    const rawSub = Number(document.getElementById("fac-subtotal")?.value);
+    const rawGas = Number(document.getElementById("fac-gasto")?.value);
+    const rawAbo = Number(document.getElementById("fac-abono")?.value);
+
+    const subtotal = roundMoney(Math.max(0, Number.isFinite(rawSub) ? rawSub : 0));
+    const gasto = roundMoney(Math.max(0, Number.isFinite(rawGas) ? rawGas : 0));
+    const abono = roundMoney(Math.max(0, Number.isFinite(rawAbo) ? rawAbo : 0));
     const iva = roundMoney(subtotal * IVA_RATE);
     const total = roundMoney(subtotal + iva);
     const abonoEfectivo = roundMoney(Math.min(total, abono > 0 ? abono : total));
@@ -1218,12 +1220,16 @@
     const fallecido = String(document.getElementById("exp-fallecido")?.value || "").trim();
     const familiar = String(document.getElementById("exp-familiar")?.value || "").trim();
     if (!fallecido || !familiar) return;
+    const rawSaldo = Number(document.getElementById("exp-saldo")?.value);
+    const saldoSafe = Number.isFinite(rawSaldo) && rawSaldo > 0 ? roundMoney(rawSaldo) : 0;
     const data = getWorkspaceData();
     data.expedientes.unshift({
       id: "EXP-" + Math.floor(1000 + Math.random() * 9000),
       fallecido: fallecido,
       cedulaFallecido: String(document.getElementById("exp-ci-fall")?.value || "").trim(),
-      fechaFallecimiento: String(document.getElementById("exp-fecha-fall")?.value || "").trim() || new Date().toLocaleDateString("es-EC"),
+      fechaFallecimiento:
+        String(document.getElementById("exp-fecha-fall")?.value || "").trim() ||
+        new Date().toLocaleDateString("es-EC"),
       lugarFallecimiento: String(document.getElementById("exp-lugar-fall")?.value || "").trim(),
       familiar: familiar,
       parentesco: String(document.getElementById("exp-parentesco")?.value || "Familiar").trim(),
@@ -1232,7 +1238,7 @@
       correo: String(document.getElementById("exp-correo")?.value || "").trim(),
       direccion: String(document.getElementById("exp-direccion")?.value || "").trim(),
       etapa: String(document.getElementById("exp-etapa")?.value || "Ingreso de expediente").trim(),
-      saldoPendiente: roundMoney(Math.max(0, Number(document.getElementById("exp-saldo")?.value || 0))),
+      saldoPendiente: saldoSafe,
       certDefuncion: Boolean(document.getElementById("exp-doc-cert")?.checked),
       ordenSepelio: Boolean(document.getElementById("exp-doc-orden")?.checked),
       observaciones: String(document.getElementById("exp-obs")?.value || "").trim()
@@ -1380,15 +1386,18 @@
     const cliente = String(document.getElementById("fac-cliente")?.value || "").trim();
     if (!comprobante || !cliente) return;
 
-    const subtotal = roundMoney(Math.max(0, Number(document.getElementById("fac-subtotal")?.value || 0)));
+    const rawSub = Number(document.getElementById("fac-subtotal")?.value);
+    const rawGas = Number(document.getElementById("fac-gasto")?.value);
+    const rawAbo = Number(document.getElementById("fac-abono")?.value);
+
+    const subtotal = roundMoney(Math.max(0, Number.isFinite(rawSub) ? rawSub : 0));
     const iva = roundMoney(subtotal * IVA_RATE);
     const total = roundMoney(subtotal + iva);
-    const abonoInput = Number(document.getElementById("fac-abono")?.value);
-    const montoCobrado = Number.isFinite(abonoInput) && abonoInput >= 0
-      ? roundMoney(Math.min(total, abonoInput))
+    const montoCobrado = Number.isFinite(rawAbo) && rawAbo >= 0
+      ? roundMoney(Math.min(total, rawAbo))
       : total;
     const saldoPorCobrar = roundMoney(Math.max(0, total - montoCobrado));
-    const gastoOperativo = roundMoney(Math.max(0, Number(document.getElementById("fac-gasto")?.value || 0)));
+    const gastoOperativo = roundMoney(Math.max(0, Number.isFinite(rawGas) ? rawGas : 0));
     const skuDescuento = String(document.getElementById("fac-sku-descuento")?.value || "").trim().toUpperCase();
 
     const data = getWorkspaceData();
