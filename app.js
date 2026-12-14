@@ -1,5 +1,5 @@
 // ============================================================================
-// NEXORA SUITE - APP.JS (AISLAMIENTO POR CUENTA + NUBE SUPABASE + EMPRESA/LOGO)
+// NEXORA SUITE - APP.JS (VERSIÓN COMERCIAL AUDITADA)
 // Administradora principal: nexoraec@yahoo.com
 // Cuenta interna de pruebas con acceso completo: nexoraecpruebas@yahoo.com
 // ============================================================================
@@ -116,7 +116,7 @@
       id: "multibodega",
       title: "Multi-Bodega y Sucursales",
       badge: "Sedes",
-      desc: "Registra traslados de cofres, urnas o insumos entre sedes/bodegas y actualiza la sede del SKU en inventario.",
+      desc: "Registra traslados de cofres, urnas o insumos entre sedes/bodegas y actualiza los saldos por ubicación.",
       minTier: "corporativo",
       requiredPlanLabel: "Plan Corporativo"
     }
@@ -772,7 +772,7 @@
   }
 
   // ==========================================================================
-  // CÓDIGO QR CORTO ESCANEABLE CON URL DIRECTA Y RESPALDO EN CADENA
+  // CÓDIGO QR CORTO ESCANEABLE CON URL DIRECTA Y VERIFICACIÓN PÚBLICA
   // ==========================================================================
 
   function compactField(val, maxLen) {
@@ -1099,15 +1099,18 @@
     const sku = String(skuRaw || "").trim().toUpperCase();
     const cant = Math.max(1, Math.floor(Number(cantidadRaw || 1)));
     if (!sku || !data || !Array.isArray(data.inventario)) {
-      return { descontado: false, sku: sku, cantidad: 0, saldoRestante: null };
+      return { descontado: false, sku: sku, cantidad: 0, saldoRestante: null, sinStock: false };
     }
     const idx = data.inventario.findIndex(function (item) {
       return String(item.sku || "").trim().toUpperCase() === sku;
     });
     if (idx < 0) {
-      return { descontado: false, sku: sku, cantidad: 0, saldoRestante: null };
+      return { descontado: false, sku: sku, cantidad: 0, saldoRestante: null, sinStock: false };
     }
     const actual = Math.max(0, Math.floor(Number(data.inventario[idx].stock || 0)));
+    if (actual <= 0) {
+      return { descontado: false, sku: sku, cantidad: 0, saldoRestante: 0, sinStock: true };
+    }
     const aplicado = Math.min(actual, cant);
     const nuevoSaldo = Math.max(0, actual - aplicado);
     data.inventario[idx].stock = nuevoSaldo;
@@ -1115,7 +1118,8 @@
       descontado: aplicado > 0,
       sku: sku,
       cantidad: aplicado,
-      saldoRestante: nuevoSaldo
+      saldoRestante: nuevoSaldo,
+      sinStock: false
     };
   }
 
@@ -1778,14 +1782,16 @@
     if (!box) return;
     const rawSub = Number(document.getElementById("fac-subtotal")?.value);
     const rawGas = Number(document.getElementById("fac-gasto")?.value);
-    const rawAbo = Number(document.getElementById("fac-abono")?.value);
+    const abonoStr = String(document.getElementById("fac-abono")?.value ?? "").trim();
+    const rawAbo = Number(abonoStr);
 
     const subtotal = roundMoney(Math.max(0, Number.isFinite(rawSub) ? rawSub : 0));
     const gasto = roundMoney(Math.max(0, Number.isFinite(rawGas) ? rawGas : 0));
-    const abono = roundMoney(Math.max(0, Number.isFinite(rawAbo) ? rawAbo : 0));
     const iva = roundMoney(subtotal * IVA_RATE);
     const total = roundMoney(subtotal + iva);
-    const abonoEfectivo = roundMoney(Math.min(total, abono > 0 ? abono : total));
+    const abonoEfectivo = abonoStr === ""
+      ? total
+      : roundMoney(Math.min(total, Math.max(0, Number.isFinite(rawAbo) ? rawAbo : 0)));
     const saldo = roundMoney(Math.max(0, total - abonoEfectivo));
     const margenNeto = roundMoney(subtotal - gasto);
     const margenPct = subtotal > 0 ? roundMoney((margenNeto / subtotal) * 100) : 0;
@@ -1813,7 +1819,9 @@
     const data = ensureEmpresaDefaults(getWorkspaceData());
     const empresaSnapshot = Object.assign({}, data.empresa);
 
-    const invRes = skuVinculado ? descontarSaldoInventarioPorSku(data, skuVinculado, 1) : { descontado: false };
+    const invRes = skuVinculado
+      ? descontarSaldoInventarioPorSku(data, skuVinculado, 1)
+      : { descontado: false, sinStock: false };
 
     const generatedId = "PRF-" + Math.floor(1000 + Math.random() * 9000);
     data.proformas.unshift({
@@ -1830,6 +1838,7 @@
       cofre: d.cofre,
       skuVinculado: skuVinculado,
       stockDescontado: Boolean(invRes.descontado),
+      stockSinSaldo: Boolean(invRes.sinStock),
       traslado: d.traslado,
       adicional: d.adicional,
       extraMonto: d.pExtra,
@@ -2102,13 +2111,14 @@
     const sku = String(document.getElementById("inv-sku")?.value || "").trim().toUpperCase();
     const modelo = String(document.getElementById("inv-modelo")?.value || "").trim();
     if (!sku || !modelo) return;
+    const sede = String(document.getElementById("inv-sede")?.value || "Matriz").trim();
     const data = getWorkspaceData();
     const itemObj = {
       id: "INV-" + Math.floor(100 + Math.random() * 900),
       sku: sku,
       modelo: modelo,
       categoria: String(document.getElementById("inv-categoria")?.value || "Cofre Madera").trim(),
-      sede: String(document.getElementById("inv-sede")?.value || "Matriz").trim(),
+      sede: sede,
       stock: Math.max(0, Math.floor(Number(document.getElementById("inv-stock")?.value || 0))),
       stockMin: Math.max(0, Math.floor(Number(document.getElementById("inv-min")?.value || 2))),
       costo: roundMoney(Math.max(0, Number(document.getElementById("inv-costo")?.value || 0))),
@@ -2116,7 +2126,10 @@
     };
 
     const idx = data.inventario.findIndex(function (i) {
-      return String(i.sku || "").toUpperCase() === sku;
+      return (
+        String(i.sku || "").toUpperCase() === sku &&
+        String(i.sede || "").trim().toLowerCase() === sede.toLowerCase()
+      );
     });
     if (idx >= 0) {
       itemObj.id = data.inventario[idx].id;
@@ -2128,10 +2141,12 @@
     window.nexoraSelectModule("inventario");
   };
 
-  window.nexoraAdjustStock = async function (sku, delta) {
+  window.nexoraAdjustStock = async function (sku, delta, sedeOptional) {
     const data = getWorkspaceData();
     const idx = data.inventario.findIndex(function (i) {
-      return String(i.sku || "").toUpperCase() === String(sku || "").toUpperCase();
+      const sameSku = String(i.sku || "").toUpperCase() === String(sku || "").toUpperCase();
+      if (!sedeOptional) return sameSku;
+      return sameSku && String(i.sede || "").trim().toLowerCase() === String(sedeOptional).trim().toLowerCase();
     });
     if (idx < 0) return;
     data.inventario[idx].stock = Math.max(0, Number(data.inventario[idx].stock || 0) + Number(delta || 0));
@@ -2147,14 +2162,15 @@
 
     const rawSub = Number(document.getElementById("fac-subtotal")?.value);
     const rawGas = Number(document.getElementById("fac-gasto")?.value);
-    const rawAbo = Number(document.getElementById("fac-abono")?.value);
+    const abonoStr = String(document.getElementById("fac-abono")?.value ?? "").trim();
+    const rawAbo = Number(abonoStr);
 
     const subtotal = roundMoney(Math.max(0, Number.isFinite(rawSub) ? rawSub : 0));
     const iva = roundMoney(subtotal * IVA_RATE);
     const total = roundMoney(subtotal + iva);
-    const montoCobrado = Number.isFinite(rawAbo) && rawAbo >= 0
-      ? roundMoney(Math.min(total, rawAbo))
-      : total;
+    const montoCobrado = abonoStr === ""
+      ? total
+      : roundMoney(Math.min(total, Math.max(0, Number.isFinite(rawAbo) ? rawAbo : 0)));
     const saldoPorCobrar = roundMoney(Math.max(0, total - montoCobrado));
     const gastoOperativo = roundMoney(Math.max(0, Number.isFinite(rawGas) ? rawGas : 0));
     const skuDescuento = String(document.getElementById("fac-sku-descuento")?.value || "").trim().toUpperCase();
@@ -2194,17 +2210,55 @@
     event.preventDefault();
     const origen = String(document.getElementById("trf-origen")?.value || "").trim();
     const destino = String(document.getElementById("trf-destino")?.value || "").trim();
-    const item = String(document.getElementById("trf-item")?.value || "").trim();
+    const item = String(document.getElementById("trf-item")?.value || "").trim().toUpperCase();
     if (!origen || !destino || !item) return;
 
     const cantidad = Math.max(1, Math.floor(Number(document.getElementById("trf-cantidad")?.value || 1)));
     const data = getWorkspaceData();
 
-    const invIdx = data.inventario.findIndex(function (i) {
-      return String(i.sku || "").toUpperCase() === item.toUpperCase();
+    const origIdx = data.inventario.findIndex(function (i) {
+      return (
+        String(i.sku || "").toUpperCase() === item &&
+        String(i.sede || "").trim().toLowerCase() === origen.toLowerCase()
+      );
     });
-    if (invIdx >= 0) {
-      data.inventario[invIdx].sede = destino;
+    const fallbackIdx = origIdx >= 0
+      ? origIdx
+      : data.inventario.findIndex(function (i) { return String(i.sku || "").toUpperCase() === item; });
+
+    if (fallbackIdx >= 0) {
+      const srcItem = data.inventario[fallbackIdx];
+      const stockActual = Math.max(0, Math.floor(Number(srcItem.stock || 0)));
+      const mover = Math.min(stockActual, cantidad);
+
+      if (mover > 0) {
+        if (mover >= stockActual && origIdx >= 0) {
+          srcItem.sede = destino;
+        } else {
+          srcItem.stock = Math.max(0, stockActual - mover);
+          const destIdx = data.inventario.findIndex(function (i) {
+            return (
+              String(i.sku || "").toUpperCase() === item &&
+              String(i.sede || "").trim().toLowerCase() === destino.toLowerCase()
+            );
+          });
+          if (destIdx >= 0) {
+            data.inventario[destIdx].stock = Math.max(0, Number(data.inventario[destIdx].stock || 0) + mover);
+          } else {
+            data.inventario.unshift({
+              id: "INV-" + Math.floor(100 + Math.random() * 900),
+              sku: srcItem.sku,
+              modelo: srcItem.modelo,
+              categoria: srcItem.categoria,
+              sede: destino,
+              stock: mover,
+              stockMin: srcItem.stockMin,
+              costo: srcItem.costo,
+              precioVenta: srcItem.precioVenta
+            });
+          }
+        }
+      }
     }
 
     data.transferencias.unshift({
@@ -2281,7 +2335,7 @@
     if (mod.id === "proformas") {
       const skuOptions = '<option value="">Seleccionar cofre/urna de inventario (opcional)</option>' +
         wData.inventario.map(function (i) {
-          return '<option value="' + escapeHtml(i.sku) + '">' + escapeHtml(i.sku) + ' — ' + escapeHtml(i.modelo) + ' (Stock: ' + Number(i.stock) + ')</option>';
+          return '<option value="' + escapeHtml(i.sku) + '">' + escapeHtml(i.sku) + ' — ' + escapeHtml(i.modelo) + ' [' + escapeHtml(i.sede) + '] (Stock: ' + Number(i.stock) + ')</option>';
         }).join("");
 
       const listHtml = wData.proformas.length
@@ -2307,7 +2361,7 @@
               : ' • <span style="color:#15803d;font-weight:700;">Pagado</span>';
             const phoneLabel = p.telefono ? ' • WhatsApp cliente: ' + escapeHtml(p.telefono) : ' • <span style="color:#b45309;">Sin teléfono cliente</span>';
             const skuBadge = p.skuVinculado
-              ? '<br/><span style="font-size:0.8rem;color:#1d4ed8;font-weight:600;">SKU vinculado: ' + escapeHtml(p.skuVinculado) + (p.stockDescontado ? ' (saldo descontado en bodega)' : '') + '</span>'
+              ? '<br/><span style="font-size:0.8rem;color:' + (p.stockSinSaldo ? '#b45309' : '#1d4ed8') + ';font-weight:600;">SKU vinculado: ' + escapeHtml(p.skuVinculado) + (p.stockDescontado ? ' (saldo descontado en bodega)' : (p.stockSinSaldo ? ' (sin stock disponible al emitir)' : '')) + '</span>'
               : "";
 
             return (
@@ -2527,8 +2581,8 @@
                   '<br/><span style="color:#475569;">Saldo disponible: <strong style="color:#0f172a;">' + Number(i.stock) + '</strong> (Mín: ' + Number(i.stockMin) + ') • Costo: $' + Number(i.costo).toFixed(2) + ' • Venta: $' + Number(i.precioVenta).toFixed(2) + ' • Margen unit.: <strong>$' + margenUnit.toFixed(2) + '</strong></span>' +
                 '</div>' +
                 '<div style="display:flex;gap:0.35rem;">' +
-                  '<button type="button" class="btn-back" style="padding:0.3rem 0.65rem;" onclick="nexoraAdjustStock(\'' + escapeHtml(i.sku) + '\', -1)">-1</button>' +
-                  '<button type="button" class="btn-back" style="padding:0.3rem 0.65rem;" onclick="nexoraAdjustStock(\'' + escapeHtml(i.sku) + '\', 1)">+1</button>' +
+                  '<button type="button" class="btn-back" style="padding:0.3rem 0.65rem;" onclick="nexoraAdjustStock(\'' + escapeHtml(i.sku) + '\', -1, \'' + escapeHtml(i.sede) + '\')">-1</button>' +
+                  '<button type="button" class="btn-back" style="padding:0.3rem 0.65rem;" onclick="nexoraAdjustStock(\'' + escapeHtml(i.sku) + '\', 1, \'' + escapeHtml(i.sede) + '\')">+1</button>' +
                 '</div>' +
               '</div>'
             );
@@ -2558,7 +2612,7 @@
     } else if (mod.id === "facturacion") {
       const skuOptions = '<option value="">Sin descuento de inventario</option>' +
         wData.inventario.map(function (i) {
-          return '<option value="' + escapeHtml(i.sku) + '">' + escapeHtml(i.sku) + ' — ' + escapeHtml(i.modelo) + ' (Saldo: ' + Number(i.stock) + ')</option>';
+          return '<option value="' + escapeHtml(i.sku) + '">' + escapeHtml(i.sku) + ' — ' + escapeHtml(i.modelo) + ' [' + escapeHtml(i.sede) + '] (Saldo: ' + Number(i.stock) + ')</option>';
         }).join("");
 
       const facHtml = wData.facturas.length
@@ -2641,7 +2695,7 @@
         buildExecutiveHeaderHtml(mod, wData.transferencias.length + " traslados", "Habilitado") +
         '<form onsubmit="nexoraSaveTransferencia(event)">' +
           '<div class="workspace-grid-2">' +
-            '<div class="form-group"><label>Sucursal / Bodega de origen</label><input type="text" id="trf-origen" placeholder="Ej. Bodega Central" required /></div>' +
+            '<div class="form-group"><label>Sucursal / Bodega de origen</label><input type="text" id="trf-origen" placeholder="Ej. Matriz" required /></div>' +
             '<div class="form-group"><label>Sucursal / Bodega de destino</label><input type="text" id="trf-destino" placeholder="Ej. Sucursal Norte" required /></div>' +
           '</div>' +
           '<div class="workspace-grid-3">' +
